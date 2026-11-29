@@ -25,6 +25,17 @@ type DueRow = {
     days: number;
 };
 
+/** "2026-12" → "2027-01" */
+function addMonth(ym: string): string {
+    const [y, m] = ym.split("-").map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+const byDueThenLoan = (a: DueRow, b: DueRow) =>
+    a.dueDate.localeCompare(b.dueDate) || a.loanName.localeCompare(b.loanName);
+
+const sumRows = (rows: DueRow[]) => rows.reduce((sum, r) => sum + r.amount, 0);
+
 function dueRows(debts: MyDebtItem[]) {
     const todayIso = today();
     const unpaid: DueRow[] = debts.flatMap((d) =>
@@ -47,18 +58,60 @@ function dueRows(debts: MyDebtItem[]) {
         .filter((r) => !r.overdue)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     const month = upcoming[0]?.dueDate.slice(0, 7) ?? null;
+    const nextMonth = month ? addMonth(month) : null;
 
     const rows = [
         ...overdue,
         ...upcoming.filter((r) => r.dueDate.slice(0, 7) === month),
-    ].sort(
-        (a, b) =>
-            a.dueDate.localeCompare(b.dueDate) ||
-            a.loanName.localeCompare(b.loanName),
-    );
+    ].sort(byDueThenLoan);
+    const nextRows = upcoming
+        .filter((r) => r.dueDate.slice(0, 7) === nextMonth)
+        .sort(byDueThenLoan);
 
     const dueTodayCount = upcoming.filter((r) => r.days === 0).length;
-    return { rows, month, overdueCount: overdue.length, dueTodayCount };
+    return {
+        rows,
+        month,
+        nextRows,
+        nextMonth,
+        overdueCount: overdue.length,
+        dueTodayCount,
+    };
+}
+
+function DueList({ rows }: { rows: DueRow[] }) {
+    return (
+        <ul className="divide-y px-5">
+            {rows.map((r) => (
+                <li key={r.key} className="flex items-center gap-3 py-3">
+                    <DateTile iso={r.dueDate} days={r.days} />
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                        <span className="truncate font-medium">
+                            ยอดกู้ {baht(r.loanAmount)}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                            {r.loanName} · งวดที่ {r.no}
+                        </span>
+                    </div>
+                    <div className="grid shrink-0 justify-items-end gap-0.5 whitespace-nowrap">
+                        <span className="text-base font-semibold tabular-nums">
+                            {baht(r.amount)}
+                        </span>
+                        <InstallmentStatusBadge
+                            tone={
+                                r.days < 0
+                                    ? "overdue"
+                                    : r.days === 0
+                                      ? "soon"
+                                      : "wait"
+                            }
+                            days={r.days}
+                        />
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 /** Calendar-style tile */
@@ -88,8 +141,9 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
     const remaining = debts.reduce((sum, d) => sum + d.remaining, 0);
     const paid = debts.reduce((sum, d) => sum + d.paidAmount, 0);
     const active = debts.filter((d) => d.nextDue).length;
-    const { rows, month, overdueCount, dueTodayCount } = dueRows(debts);
-    const total = rows.reduce((sum, r) => sum + r.amount, 0);
+    const { rows, month, nextRows, nextMonth, overdueCount, dueTodayCount } =
+        dueRows(debts);
+    const total = sumRows(rows);
 
     return (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -100,7 +154,9 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
                 label="ยอดคงค้างทั้งหมด"
                 amount={remaining}
                 caption={
-                    active > 0 ? `กำลังผ่อน ${active} รายการ` : "ไม่มียอดค้างชำระ"
+                    active > 0
+                        ? `กำลังผ่อน ${active} รายการ`
+                        : "ไม่มียอดค้างชำระ"
                 }
                 progress={
                     paid + remaining > 0
@@ -113,88 +169,83 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
             />
 
             {rows.length > 0 ? (
-                <Card className="gap-0 rounded-3xl p-0">
-                    <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
-                        <h2 className="text-base font-semibold">
-                            {month
-                                ? `ต้องชำระ ${thaiMonth(`${month}-01`)}`
-                                : "ต้องชำระ"}
-                        </h2>
-                        <span className="text-sm text-muted-foreground">
-                            {rows.length} รายการ
-                        </span>
-                    </div>
-
-                    {(overdueCount > 0 || dueTodayCount > 0) && (
-                        <div className="grid gap-2 px-5 pb-3">
-                            {overdueCount > 0 && (
-                                <Alert
-                                    variant="danger"
-                                    className="rounded-xl px-3.5 py-2.5"
-                                >
-                                    <CircleAlert />
-                                    <AlertTitle>
-                                        เลยกำหนด {overdueCount} รายการ
-                                    </AlertTitle>
-                                </Alert>
-                            )}
-                            {dueTodayCount > 0 && (
-                                <Alert
-                                    variant="warning"
-                                    className="rounded-xl px-3.5 py-2.5"
-                                >
-                                    <CalendarClock />
-                                    <AlertTitle>
-                                        ครบกำหนดวันนี้ {dueTodayCount} รายการ
-                                    </AlertTitle>
-                                </Alert>
-                            )}
+                <div className="grid content-start gap-4">
+                    <Card className="gap-0 rounded-3xl p-0">
+                        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+                            <h2 className="text-base font-semibold">
+                                {month
+                                    ? `ต้องชำระ ${thaiMonth(`${month}-01`)}`
+                                    : "ต้องชำระ"}
+                            </h2>
+                            <span className="text-sm text-muted-foreground">
+                                {rows.length} รายการ
+                            </span>
                         </div>
+
+                        {(overdueCount > 0 || dueTodayCount > 0) && (
+                            <div className="grid gap-2 px-5 pb-3">
+                                {overdueCount > 0 && (
+                                    <Alert
+                                        variant="danger"
+                                        className="rounded-xl px-3.5 py-2.5"
+                                    >
+                                        <CircleAlert />
+                                        <AlertTitle>
+                                            เลยกำหนด {overdueCount} รายการ
+                                        </AlertTitle>
+                                    </Alert>
+                                )}
+                                {dueTodayCount > 0 && (
+                                    <Alert
+                                        variant="warning"
+                                        className="rounded-xl px-3.5 py-2.5"
+                                    >
+                                        <CalendarClock />
+                                        <AlertTitle>
+                                            ครบกำหนดวันนี้ {dueTodayCount}{" "}
+                                            รายการ
+                                        </AlertTitle>
+                                    </Alert>
+                                )}
+                            </div>
+                        )}
+
+                        <DueList rows={rows} />
+
+                        <CardFooter className="mt-auto items-baseline justify-between gap-3 rounded-b-3xl px-5 py-4">
+                            <span className="text-sm text-muted-foreground">
+                                ยอดรวมที่ต้องชำระ
+                            </span>
+                            <span className="text-2xl font-bold tabular-nums">
+                                {baht(total)}
+                            </span>
+                        </CardFooter>
+                    </Card>
+
+                    {nextMonth && nextRows.length > 0 && (
+                        <Card className="gap-0 rounded-3xl p-0">
+                            <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
+                                <h2 className="text-base font-semibold">
+                                    เดือนถัดไป · {thaiMonth(`${nextMonth}-01`)}
+                                </h2>
+                                <span className="text-sm text-muted-foreground">
+                                    {nextRows.length} รายการ
+                                </span>
+                            </div>
+
+                            <DueList rows={nextRows} />
+
+                            <CardFooter className="items-baseline justify-between gap-3 rounded-b-3xl px-5 py-4">
+                                <span className="text-sm text-muted-foreground">
+                                    ยอดรวมเดือนถัดไป
+                                </span>
+                                <span className="text-xl font-bold tabular-nums">
+                                    {baht(sumRows(nextRows))}
+                                </span>
+                            </CardFooter>
+                        </Card>
                     )}
-
-                    <ul className="divide-y px-5">
-                        {rows.map((r) => (
-                            <li
-                                key={r.key}
-                                className="flex items-center gap-3 py-3"
-                            >
-                                <DateTile iso={r.dueDate} days={r.days} />
-                                <div className="grid min-w-0 flex-1 gap-0.5">
-                                    <span className="truncate font-medium">
-                                        ยอดกู้ {baht(r.loanAmount)}
-                                    </span>
-                                    <span className="truncate text-xs text-muted-foreground">
-                                        {r.loanName} · งวดที่ {r.no}
-                                    </span>
-                                </div>
-                                <div className="grid shrink-0 justify-items-end gap-0.5 whitespace-nowrap">
-                                    <span className="text-base font-semibold tabular-nums">
-                                        {baht(r.amount)}
-                                    </span>
-                                    <InstallmentStatusBadge
-                                        tone={
-                                            r.days < 0
-                                                ? "overdue"
-                                                : r.days === 0
-                                                  ? "soon"
-                                                  : "wait"
-                                        }
-                                        days={r.days}
-                                    />
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <CardFooter className="mt-auto items-baseline justify-between gap-3 rounded-b-3xl px-5 py-4">
-                        <span className="text-sm text-muted-foreground">
-                            ยอดรวมที่ต้องชำระ
-                        </span>
-                        <span className="text-2xl font-bold tabular-nums">
-                            {baht(total)}
-                        </span>
-                    </CardFooter>
-                </Card>
+                </div>
             ) : debts.length > 0 ? (
                 <Card className="items-center justify-center gap-2 rounded-3xl p-6 text-center">
                     <span className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
