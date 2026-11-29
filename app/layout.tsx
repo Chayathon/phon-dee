@@ -11,9 +11,9 @@ const kanit = Kanit({
 });
 
 export const metadata: Metadata = {
-    title: "Phon Dee",
+    title: "PhonDee",
     description:
-        "Phon Dee is a debt management app for individuals. It helps you keep track of your debtors, loans, and payments.",
+        "PhonDee is a debt management app for individuals. It helps you keep track of your debtors, loans, and payments.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
