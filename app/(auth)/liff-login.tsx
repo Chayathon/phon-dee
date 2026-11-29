@@ -30,10 +30,13 @@ export function LiffLogin() {
                 const accessToken = liff.getAccessToken();
                 if (!accessToken) throw new Error("Missing LINE access token");
 
-                const user = await loginWithLine(accessToken);
+                const result = await loginWithLine(accessToken);
                 if (cancelled) return;
+                if (!result.ok) throw new Error(result.error);
 
-                router.replace(user.role === "ADMIN" ? "/manage" : "/home");
+                router.replace(
+                    result.user.role === "ADMIN" ? "/manage/debtors" : "/home",
+                );
             } catch (e) {
                 if (cancelled) return;
                 setError(e instanceof Error ? e.message : "Login failed");
