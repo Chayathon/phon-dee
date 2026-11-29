@@ -6,7 +6,7 @@ import { logout } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-export function LogoutButton() {
+export function useLogout() {
     const [pending, startTransition] = useTransition();
 
     function handleLogout() {
@@ -20,6 +20,12 @@ export function LogoutButton() {
             }
         });
     }
+
+    return { pending, handleLogout };
+}
+
+export function LogoutButton() {
+    const { pending, handleLogout } = useLogout();
 
     return (
         <Button variant="destructive" onClick={handleLogout} disabled={pending}>
