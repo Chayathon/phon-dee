@@ -1,10 +1,10 @@
-"use server";
+import "server-only";
 
 import prisma from "@/lib/prisma";
 import { toFileUrl } from "@/lib/file";
 import { getSessionUser } from "@/lib/session";
 import { toIso, today } from "@/lib/date";
-import type { Frequency } from "@/app/actions/loans/loan.types";
+import { roundMoney } from "@/lib/interest";
 import type {
     DueState,
     MyDebtItem,
@@ -44,7 +44,7 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
         const { loan } = d;
         const schedule = d.installmentItems.map((r, i) => ({
             no: i + 1,
-            amount: r.amount,
+            amount: Number(r.amount),
             dueDate: toIso(r.dueDate),
             paid: r.paid,
             overdue: !r.paid && toIso(r.dueDate) < todayIso,
@@ -58,13 +58,13 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
             id: d.id,
             loanName: loan.name,
             loanImageUrl: loan.imageUrl ? toFileUrl(loan.imageUrl) : null,
-            frequency: loan.frequency as Frequency,
-            amount: d.amount,
+            frequency: loan.frequency,
+            amount: Number(d.amount),
             installments: schedule.length || d.installments,
             payment: schedule[0]?.amount ?? 0,
             paidCount: paid.length,
-            paidAmount: paid.reduce((sum, s) => sum + s.amount, 0),
-            remaining: unpaid.reduce((sum, s) => sum + s.amount, 0),
+            paidAmount: roundMoney(paid.reduce((sum, s) => sum + s.amount, 0)),
+            remaining: roundMoney(unpaid.reduce((sum, s) => sum + s.amount, 0)),
             overdueCount: schedule.filter((s) => s.overdue).length,
             nextDue: next
                 ? { ...next, state: dueState(next.dueDate, todayIso) }

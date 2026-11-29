@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { listDebtors, listUsers } from "@/app/actions/debtors/debtor";
-import { listLoans } from "@/app/actions/loans/loans";
+import { listDebtors, listUsers } from "@/app/actions/debtors/debtor.queries";
+import { listLoans } from "@/app/actions/loans/loan.queries";
 import { DebtorList } from "./_components/debtor-list";
 import { DebtorsSkeleton } from "./_components/debtors-skeleton";
 

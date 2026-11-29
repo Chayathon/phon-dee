@@ -24,9 +24,7 @@ export function debtorSchema(loan: DebtorLoanTerms) {
             .number("กรุณาเลือกจำนวนงวด")
             .int()
             .refine((n) => loan.installments.includes(n), "จำนวนงวดไม่ถูกต้อง"),
-        firstDueDate: z
-            .string("กรุณาเลือกวันที่ชำระงวดแรก")
-            .regex(/^\d{4}-\d{2}-\d{2}$/, "กรุณาเลือกวันที่ชำระงวดแรก"),
+        firstDueDate: z.iso.date("กรุณาเลือกวันที่ชำระงวดแรก"),
         roundUp: z
             .string()
             .nullish()

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { listLoans } from "@/app/actions/loans/loans";
+import { listLoans } from "@/app/actions/loans/loan.queries";
 import { LoanList } from "./_components/loan-list";
 import { LoansSkeleton } from "./_components/loans-skeleton";
 

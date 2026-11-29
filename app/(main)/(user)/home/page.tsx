@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { listMyDebts } from "@/app/actions/debts/my-debts";
+import { listMyDebts } from "@/app/actions/debts/my-debt.queries";
 import { DebtSummary } from "./_components/debt-summary";
 import { HomeSkeleton } from "./_components/home-skeleton";
 import { MyDebtCard } from "./_components/my-debt-card";
