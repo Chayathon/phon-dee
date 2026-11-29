@@ -6,9 +6,11 @@ export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 function getKey() {
     const secret = process.env.SESSION_SECRET;
+
     if (!secret || secret.length < 32) {
         throw new Error("SESSION_SECRET must be set (at least 32 characters)");
     }
+
     return new TextEncoder().encode(secret);
 }
 
@@ -33,7 +35,14 @@ export async function verifySession(
         const { payload } = await jwtVerify(token, getKey(), {
             algorithms: ["HS256"],
         });
-        if (!payload.sub || typeof payload.role !== "string") return null;
+
+        if (
+            !payload.sub ||
+            (payload.role !== "USER" && payload.role !== "ADMIN")
+        ) {
+            return null;
+        }
+
         return {
             id: payload.sub,
             name: typeof payload.name === "string" ? payload.name : null,

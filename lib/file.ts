@@ -1,4 +1,5 @@
 import "server-only";
+import { ActionError } from "@/lib/action";
 import {
     DeleteObjectCommand,
     GetObjectCommand,
@@ -53,8 +54,8 @@ export async function uploadFile(
 ): Promise<string> {
     const ext = options.extensions[file.type];
 
-    if (!ext) throw new Error(options.invalidTypeMessage);
-    if (file.size > options.maxBytes) throw new Error(options.tooLargeMessage);
+    if (!ext) throw new ActionError(options.invalidTypeMessage);
+    if (file.size > options.maxBytes) throw new ActionError(options.tooLargeMessage);
 
     const key = `${options.prefix}${crypto.randomUUID()}.${ext}`;
     await s3.send(

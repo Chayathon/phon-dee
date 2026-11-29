@@ -1,11 +1,24 @@
+import "server-only";
 import type { Prisma } from "@/app/generated/prisma/client";
+import { ActionError } from "@/lib/action";
 import { baht } from "@/lib/format";
 import { roundMoney } from "@/lib/interest";
 
 type Tx = Prisma.TransactionClient;
 
-/** Float slack when comparing baht amounts stored as DOUBLE PRECISION. */
-const EPSILON = 0.005;
+/**
+ * Lock a row until the transaction ends, so read-check-write sequences on it
+ * can't interleave (Postgres runs at READ COMMITTED by default).
+ */
+export async function lockRow(
+    tx: Tx,
+    table: "Loan" | "Debt",
+    id: string,
+): Promise<void> {
+    if (table === "Loan")
+        await tx.$queryRaw`SELECT 1 FROM "Loan" WHERE "id" = ${id} FOR UPDATE`;
+    else await tx.$queryRaw`SELECT 1 FROM "Debt" WHERE "id" = ${id} FOR UPDATE`;
+}
 
 /**
  * Deduct `amount` from the loan's available balance (on a draw).
@@ -18,11 +31,12 @@ export async function drawFromLoan(
     amount: number,
     message?: (available: number) => string,
 ): Promise<void> {
-    if (amount <= 0) return;
+    const value = roundMoney(amount);
+    if (value <= 0) return;
 
     const { count } = await tx.loan.updateMany({
-        where: { id: loanId, availableAmount: { gte: amount - EPSILON } },
-        data: { availableAmount: { decrement: amount } },
+        where: { id: loanId, availableAmount: { gte: value } },
+        data: { availableAmount: { decrement: value } },
     });
     if (count > 0) return;
 
@@ -30,11 +44,11 @@ export async function drawFromLoan(
         where: { id: loanId },
         select: { availableAmount: true },
     });
-    if (!loan) throw new Error("ไม่พบสินเชื่อ");
+    if (!loan) throw new ActionError("ไม่พบสินเชื่อ");
 
-    const available = Math.max(0, roundMoney(loan.availableAmount));
+    const available = Math.max(0, loan.availableAmount.toNumber());
 
-    throw new Error(
+    throw new ActionError(
         message?.(available) ??
             `ยอดเงินที่เบิกได้ของสินเชื่อไม่เพียงพอ (คงเหลือ ${baht(available)})`,
     );
@@ -46,11 +60,12 @@ export async function returnToLoan(
     loanId: string,
     amount: number,
 ): Promise<void> {
-    if (amount <= 0) return;
+    const value = roundMoney(amount);
+    if (value <= 0) return;
 
     await tx.loan.update({
         where: { id: loanId },
-        data: { availableAmount: { increment: amount } },
+        data: { availableAmount: { increment: value } },
     });
 }
 
