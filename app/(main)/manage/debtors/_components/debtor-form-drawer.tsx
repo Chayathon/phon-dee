@@ -11,9 +11,9 @@ import type {
 } from "@/app/actions/debtors/debtor.types";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { FREQUENCY_LABELS, INTEREST_METHOD_LABELS } from "@/lib/constants/loan";
-import { thaiDate, toDate, toIso } from "@/lib/date";
+import { thaiDate, toDate, toIso, today } from "@/lib/date";
 import { baht } from "@/lib/format";
-import { calculateInstallment } from "@/lib/interest";
+import { calculateInstallment, oddDays, roundMoney } from "@/lib/interest";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -318,6 +318,9 @@ function DetailsStep({
     const [firstDueDate, setFirstDueDate] = useState(
         debtor?.firstDueDate ?? "",
     );
+    const [interestStartDate, setInterestStartDate] = useState(
+        debtor?.interestStartDate ?? today(),
+    );
     const [roundUp, setRoundUp] = useState(
         debtor ? debtor.payment % 10 === 0 : true,
     );
@@ -325,6 +328,10 @@ function DetailsStep({
     const maxAmount = Math.min(loan.maxAmount, available);
 
     const principal = Number(amount);
+    const extraDays =
+        firstDueDate && interestStartDate < firstDueDate
+            ? oddDays(interestStartDate, firstDueDate, loan.frequency)
+            : 0;
     const preview =
         principal > 0 && installments
             ? calculateInstallment({
@@ -334,10 +341,13 @@ function DetailsStep({
                   frequency: loan.frequency,
                   method: loan.interestMethod,
                   roundUp,
+                  extraDays,
               })
             : null;
+    const firstDiff = preview
+        ? roundMoney(preview.firstPayment - preview.payment)
+        : 0;
 
-    const [calendarOpen, setCalendarOpen] = useState(false);
     const [errors, setErrors] = useState<
         Partial<Record<keyof DebtorFields, string[]>>
     >({});
@@ -352,6 +362,7 @@ function DetailsStep({
         formData.set("amount", amount);
         formData.set("installments", String(installments ?? ""));
         formData.set("firstDueDate", firstDueDate);
+        formData.set("interestStartDate", interestStartDate);
         formData.set("roundUp", String(roundUp));
 
         const parsed = parseDebtorForm(formData, { ...loan, maxAmount });
@@ -445,46 +456,21 @@ function DetailsStep({
                 <FieldError errors={errors.installments} />
             </div>
 
-            <div className="grid gap-2">
-                <Label id="debtor-first-due-label">วันที่ชำระงวดแรก</Label>
-                <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                    <PopoverTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="justify-start font-normal"
-                                aria-labelledby="debtor-first-due-label debtor-first-due-value"
-                                aria-invalid={!!errors.firstDueDate}
-                            />
-                        }
-                    >
-                        <CalendarDays />
-                        <span
-                            id="debtor-first-due-value"
-                            className={
-                                firstDueDate ? undefined : "text-muted-foreground"
-                            }
-                        >
-                            {firstDueDate ? thaiDate(firstDueDate) : "เลือกวันที่"}
-                        </span>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                        <Calendar
-                            mode="single"
-                            timeZone="UTC"
-                            selected={
-                                firstDueDate ? toDate(firstDueDate) : undefined
-                            }
-                            onSelect={(d) => {
-                                if (d) setFirstDueDate(toIso(d));
-                                setCalendarOpen(false);
-                            }}
-                        />
-                    </PopoverContent>
-                </Popover>
-                <FieldError errors={errors.firstDueDate} />
-            </div>
+            <DateField
+                id="debtor-interest-start"
+                label="วันที่เริ่มคิดดอกเบี้ย"
+                value={interestStartDate}
+                onChange={setInterestStartDate}
+                errors={errors.interestStartDate}
+            />
+
+            <DateField
+                id="debtor-first-due"
+                label="วันที่ชำระงวดแรก"
+                value={firstDueDate}
+                onChange={setFirstDueDate}
+                errors={errors.firstDueDate}
+            />
 
             <div className="flex items-center justify-between rounded-2xl border p-3">
                 <div className="grid gap-0.5">
@@ -512,6 +498,26 @@ function DetailsStep({
                             <span>{baht(preview.rawPayment)}</span>
                         </div>
                     )}
+                    {firstDiff !== 0 && (
+                        <>
+                            <div className="flex justify-between">
+                                <span>ชำระงวดแรก</span>
+                                <strong>{baht(preview.firstPayment)}</strong>
+                            </div>
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                                <span>
+                                    {firstDiff > 0
+                                        ? "ดอกเบี้ยเพิ่ม"
+                                        : "ดอกเบี้ยลด"}{" "}
+                                    ({Math.abs(extraDays)} วัน)
+                                </span>
+                                <span>
+                                    {firstDiff > 0 ? "+" : "−"}
+                                    {baht(Math.abs(firstDiff))}
+                                </span>
+                            </div>
+                        </>
+                    )}
                     <div className="flex justify-between text-muted-foreground">
                         <span>ดอกเบี้ยรวม</span>
                         <span>{baht(preview.totalInterest)}</span>
@@ -532,5 +538,60 @@ function DetailsStep({
                 {pending ? "กำลังบันทึก…" : "บันทึก"}
             </Button>
         </form>
+    );
+}
+
+function DateField({
+    id,
+    label,
+    value,
+    onChange,
+    errors,
+}: {
+    id: string;
+    label: string;
+    value: string;
+    onChange: (iso: string) => void;
+    errors?: string[];
+}) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <div className="grid gap-2">
+            <Label id={`${id}-label`}>{label}</Label>
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger
+                    render={
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="justify-start font-normal"
+                            aria-labelledby={`${id}-label ${id}-value`}
+                            aria-invalid={!!errors}
+                        />
+                    }
+                >
+                    <CalendarDays />
+                    <span
+                        id={`${id}-value`}
+                        className={value ? undefined : "text-muted-foreground"}
+                    >
+                        {value ? thaiDate(value) : "เลือกวันที่"}
+                    </span>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                    <Calendar
+                        mode="single"
+                        timeZone="UTC"
+                        selected={value ? toDate(value) : undefined}
+                        onSelect={(d) => {
+                            if (d) onChange(toIso(d));
+                            setOpen(false);
+                        }}
+                    />
+                </PopoverContent>
+            </Popover>
+            <FieldError errors={errors} />
+        </div>
     );
 }
