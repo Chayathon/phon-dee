@@ -61,7 +61,7 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
             frequency: loan.frequency,
             amount: Number(d.amount),
             installments: schedule.length || d.installments,
-            payment: schedule[0]?.amount ?? 0,
+            payment: schedule.at(-1)?.amount ?? 0,
             paidCount: paid.length,
             paidAmount: roundMoney(paid.reduce((sum, s) => sum + s.amount, 0)),
             remaining: roundMoney(unpaid.reduce((sum, s) => sum + s.amount, 0)),

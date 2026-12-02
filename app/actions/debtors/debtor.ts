@@ -1,7 +1,5 @@
 "use server";
 
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
 import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { isAdmin } from "@/lib/guard";
@@ -12,8 +10,12 @@ import {
     fail,
     type ActionResult,
 } from "@/lib/action";
-import { toDate, toIso, today } from "@/lib/date";
-import { calculateInstallment, principalSchedule } from "@/lib/interest";
+import { addPeriods, toDate, toIso, today } from "@/lib/date";
+import {
+    calculateInstallment,
+    oddDays,
+    principalSchedule,
+} from "@/lib/interest";
 import {
     adjustLoanBalance,
     drawFromLoan,
@@ -37,9 +39,6 @@ import type {
 } from "@/app/actions/debtors/debtor.types";
 import type { DebtorLoanTerms } from "@/app/(main)/manage/debtors/lib/debtor.schemas";
 import type { Loan } from "@/app/generated/prisma/client";
-import type { Frequency } from "@/app/actions/loans/loan.types";
-
-dayjs.extend(utc);
 
 const PATH = "/manage/debtors";
 
@@ -58,35 +57,32 @@ function loanTerms(loan: Loan): DebtorLoanTerms {
 }
 
 /**
- * Due date of installment `i` (UTC). Always counts from `first`, so a short
- * month doesn't shift later dates: Jan 31 → Feb 28 → Mar 31.
- */
-function dueDate(first: Date, i: number, frequency: Frequency): Date {
-    const start = dayjs.utc(first);
-    if (frequency === "MONTHLY") return start.add(i, "month").toDate();
-    return start.add((frequency === "WEEKLY" ? 1 : 2) * i, "week").toDate();
-}
-
-/**
- * Installment rows for a new debt: the same payment each period, principal
- * split evenly (the last row absorbs rounding), and due dates from `dueDate`.
+ * Installment rows for a new debt: the same payment each period (the first
+ * also carries interest for the days between the interest start date and the
+ * first regular period), principal split evenly (the last row absorbs
+ * rounding), and due dates counted from the first, so a short month doesn't
+ * shift later dates: Jan 31 → Feb 28 → Mar 31.
  */
 function buildSchedule(debtId: string, loan: Loan, fields: DebtorFields) {
-    const { payment } = calculateInstallment({
+    const { payment, firstPayment } = calculateInstallment({
         principal: fields.amount,
         annualRate: loan.interestRate,
         installments: fields.installments,
         frequency: loan.frequency,
         method: loan.interestMethod,
         roundUp: fields.roundUp,
+        extraDays: oddDays(
+            fields.interestStartDate,
+            fields.firstDueDate,
+            loan.frequency,
+        ),
     });
     const principals = principalSchedule(fields.amount, fields.installments);
-    const first = toDate(fields.firstDueDate);
     return principals.map((principal, i) => ({
         debtId,
-        amount: payment,
+        amount: i === 0 ? firstPayment : payment,
         principal,
-        dueDate: dueDate(first, i, loan.frequency),
+        dueDate: toDate(addPeriods(fields.firstDueDate, i, loan.frequency)),
     }));
 }
 
@@ -121,6 +117,7 @@ export async function createDebtor(formData: FormData): Promise<ActionResult> {
                     loanId,
                     amount: fields.amount,
                     installments: fields.installments,
+                    interestStartDate: toDate(fields.interestStartDate),
                 },
             });
             await tx.installment.createMany({
@@ -175,6 +172,7 @@ export async function updateDebtor(
                     data: {
                         amount: fields.amount,
                         installments: fields.installments,
+                        interestStartDate: toDate(fields.interestStartDate),
                     },
                 });
                 await tx.installment.deleteMany({ where: { debtId: id } });

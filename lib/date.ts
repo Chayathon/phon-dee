@@ -15,6 +15,23 @@ export const toDate = (iso: string) => dayjs.utc(iso).toDate();
 export const toIso = (d: Date) => dayjs.utc(d).format(ISO_DATE);
 export const today = () => dayjs().tz(TZ).format(ISO_DATE);
 
+/**
+ * `iso` moved by `n` payment periods (negative goes back). Monthly steps keep
+ * the day of month where possible: Jan 31 + 1 → Feb 28.
+ */
+export function addPeriods(
+    iso: string,
+    n: number,
+    frequency: "WEEKLY" | "BIWEEKLY" | "MONTHLY",
+): string {
+    const d = dayjs.utc(iso);
+    const moved =
+        frequency === "MONTHLY"
+            ? d.add(n, "month")
+            : d.add((frequency === "WEEKLY" ? 1 : 2) * n, "week");
+    return moved.format(ISO_DATE);
+}
+
 export const daysUntil = (iso: string, fromIso: string = today()) =>
     dayjs.utc(iso).diff(dayjs.utc(fromIso), "day");
 

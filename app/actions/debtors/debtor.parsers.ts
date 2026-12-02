@@ -14,6 +14,7 @@ export function parseDebtorForm(
         amount: formData.get("amount"),
         installments: formData.get("installments"),
         firstDueDate: formData.get("firstDueDate"),
+        interestStartDate: formData.get("interestStartDate"),
         roundUp: formData.get("roundUp"),
     });
     return result.success

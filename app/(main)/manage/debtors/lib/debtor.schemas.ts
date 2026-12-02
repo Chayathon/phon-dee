@@ -25,9 +25,13 @@ export function debtorSchema(loan: DebtorLoanTerms) {
             .int()
             .refine((n) => loan.installments.includes(n), "จำนวนงวดไม่ถูกต้อง"),
         firstDueDate: z.iso.date("กรุณาเลือกวันที่ชำระงวดแรก"),
+        interestStartDate: z.iso.date("กรุณาเลือกวันที่เริ่มคิดดอกเบี้ย"),
         roundUp: z
             .string()
             .nullish()
             .transform((v) => v === "true"),
+    }).refine((v) => v.interestStartDate < v.firstDueDate, {
+        message: "วันที่เริ่มคิดดอกเบี้ยต้องอยู่ก่อนวันที่ชำระงวดแรก",
+        path: ["interestStartDate"],
     });
 }

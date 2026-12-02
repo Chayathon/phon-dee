@@ -3,7 +3,7 @@ import "server-only";
 import prisma from "@/lib/prisma";
 import { isAdmin } from "@/lib/guard";
 import { toIso, today } from "@/lib/date";
-import { roundMoney } from "@/lib/interest";
+import { defaultInterestStartDate, roundMoney } from "@/lib/interest";
 import type {
     DebtorInstallment,
     DebtorItem,
@@ -48,7 +48,9 @@ export async function listDebtors(): Promise<DebtorItem[]> {
                 overdue: !r.paid && toIso(r.dueDate) < todayIso,
             }),
         );
+
         const unpaid = schedule.filter((s) => !s.paid);
+
         return {
             id: d.id,
             userId: d.userId,
@@ -59,9 +61,17 @@ export async function listDebtors(): Promise<DebtorItem[]> {
             frequency: d.loan.frequency,
             amount: Number(d.amount),
             installments: d.installments,
-            payment: schedule[0]?.amount ?? 0,
+            payment: schedule.at(-1)?.amount ?? 0,
             paidCount: schedule.length - unpaid.length,
             firstDueDate: schedule[0]?.dueDate ?? "",
+            interestStartDate: d.interestStartDate
+                ? toIso(d.interestStartDate)
+                : schedule[0]
+                  ? defaultInterestStartDate(
+                        schedule[0].dueDate,
+                        d.loan.frequency,
+                    )
+                  : "",
             overdueCount: schedule.filter((s) => s.overdue).length,
             nextDue: unpaid[0] ? { dueDate: unpaid[0].dueDate } : null,
             paidAmount: sum(

@@ -3,6 +3,10 @@ import {
     type InterestMethod,
     PERIODS_PER_YEAR,
 } from "@/lib/constants/loan";
+import { addPeriods, daysUntil } from "@/lib/date";
+
+/** Day count for odd-days interest (simple interest, Actual/365). */
+const DAYS_PER_YEAR = 365;
 
 export type InstallmentInput = {
     principal: number;
@@ -11,11 +15,22 @@ export type InstallmentInput = {
     frequency: Frequency;
     method: InterestMethod;
     roundUp?: boolean;
+    /**
+     * Days between the interest start date and the start of the first regular
+     * period (see `oddDays`). Interest for them is added to the first
+     * installment; negative days reduce it.
+     */
+    extraDays?: number;
 };
 
 export type InstallmentResult = {
+    /** Regular payment, every installment except the first. */
     payment: number;
     rawPayment: number;
+    /** First installment: `payment` plus the odd-days interest. */
+    firstPayment: number;
+    /** Odd-days interest included in `firstPayment` (may be negative). */
+    extraInterest: number;
     totalPayment: number;
     totalInterest: number;
 };
@@ -66,6 +81,28 @@ export function flatPayment(
     return (principal * (1 + rate * periods)) / periods;
 }
 
+/**
+ * Days from the interest start date to the start of the first regular period
+ * (one period before the first due date). Positive when interest starts
+ * earlier, so the first period is longer than usual; negative when shorter.
+ */
+export function oddDays(
+    interestStartDate: string,
+    firstDueDate: string,
+    frequency: Frequency,
+): number {
+    const periodStart = addPeriods(firstDueDate, -1, frequency);
+    return daysUntil(periodStart, interestStartDate);
+}
+
+/** Interest start date that gives no odd days: one period before the first due date. */
+export function defaultInterestStartDate(
+    firstDueDate: string,
+    frequency: Frequency,
+): string {
+    return addPeriods(firstDueDate, -1, frequency);
+}
+
 /** Per-installment payment and totals for a loan's terms. */
 export function calculateInstallment({
     principal,
@@ -74,9 +111,17 @@ export function calculateInstallment({
     frequency,
     method,
     roundUp = true,
+    extraDays = 0,
 }: InstallmentInput): InstallmentResult {
     if (!(principal > 0) || !Number.isInteger(installments) || installments < 1)
-        return { payment: 0, rawPayment: 0, totalPayment: 0, totalInterest: 0 };
+        return {
+            payment: 0,
+            rawPayment: 0,
+            firstPayment: 0,
+            extraInterest: 0,
+            totalPayment: 0,
+            totalInterest: 0,
+        };
 
     const rate = periodicRate(annualRate, frequency);
     const exact =
@@ -86,11 +131,32 @@ export function calculateInstallment({
 
     const rawPayment = roundMoney(exact);
     const payment = roundUp ? roundUpToTen(exact) : rawPayment;
-    const totalPayment = roundMoney(payment * installments);
+
+    // Simple daily interest on the full principal (still outstanding during
+    // the first period). A shorter first period can at most cancel that
+    // period's interest, never eat into principal.
+    const extraInterest = roundMoney(
+        Math.max(
+            (principal * annualRate * extraDays) / 100 / DAYS_PER_YEAR,
+            -principal * rate,
+        ),
+    );
+    const firstExact = exact + extraInterest;
+    const firstPayment =
+        extraInterest === 0
+            ? payment
+            : roundUp
+              ? roundUpToTen(firstExact)
+              : roundMoney(firstExact);
+    const totalPayment = roundMoney(
+        payment * (installments - 1) + firstPayment,
+    );
 
     return {
         payment,
         rawPayment,
+        firstPayment,
+        extraInterest,
         totalPayment,
         totalInterest: roundMoney(totalPayment - principal),
     };
