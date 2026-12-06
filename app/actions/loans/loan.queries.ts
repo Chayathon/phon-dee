@@ -24,6 +24,7 @@ export async function listLoans(): Promise<LoanItem[]> {
     return loans.map((l) => ({
         id: l.id,
         name: l.name,
+        type: l.type,
         imageUrl: l.imageUrl && toFileUrl(l.imageUrl),
         minAmount: Number(l.minAmount),
         maxAmount: Number(l.maxAmount),

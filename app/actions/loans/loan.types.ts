@@ -1,13 +1,12 @@
-import type { z } from "zod";
+import type { LoanFields } from "@/app/(main)/manage/loans/lib/loan.schemas";
+import type { Frequency, InterestMethod, LoanType } from "@/lib/constants/loan";
 
-import type { loanSchema } from "@/app/(main)/manage/loans/lib/loan.schemas";
-import type { Frequency, InterestMethod } from "@/lib/constants/loan";
-
-export type { Frequency, InterestMethod };
+export type { Frequency, InterestMethod, LoanFields, LoanType };
 
 export type LoanItem = {
     id: string;
     name: string;
+    type: LoanType;
     imageUrl: string | null;
     minAmount: number;
     maxAmount: number;
@@ -19,8 +18,6 @@ export type LoanItem = {
     active: boolean;
     openDebtCount: number;
 };
-
-export type LoanFields = z.output<typeof loanSchema>;
 
 export type ParseResult =
     | { ok: true; data: LoanFields }

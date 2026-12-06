@@ -71,6 +71,8 @@ export async function updateLoan(
                 await lockRow(tx, "Loan", id);
                 const existing = await tx.loan.findUnique({ where: { id } });
                 if (!existing) throw new ActionError("ไม่พบสินเชื่อ");
+                if (existing.type !== fields.type)
+                    throw new ActionError("ไม่สามารถเปลี่ยนประเภทสินเชื่อได้");
 
                 const oldMax = Number(existing.maxAmount);
                 await adjustLoanBalance(

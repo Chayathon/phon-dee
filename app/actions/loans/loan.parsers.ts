@@ -1,10 +1,12 @@
 import { z } from "zod";
 
-import { loanSchema } from "@/app/(main)/manage/loans/lib/loan.schemas";
+import { loanSchemaFor } from "@/app/(main)/manage/loans/lib/loan.schemas";
 import type { ParseResult } from "@/app/actions/loans/loan.types";
 
 export function parseLoanForm(formData: FormData): ParseResult {
-    const result = loanSchema.safeParse({
+    const type =
+        formData.get("type") === "PAY_LATER" ? "PAY_LATER" : "STANDARD";
+    const result = loanSchemaFor(type).safeParse({
         name: formData.get("name"),
         minAmount: formData.get("minAmount"),
         maxAmount: formData.get("maxAmount"),
