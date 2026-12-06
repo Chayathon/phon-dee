@@ -17,6 +17,11 @@ enum Role {
   ADMIN
 }
 
+enum LoanType {
+  STANDARD
+  PAY_LATER
+}
+
 enum Frequency {
   WEEKLY
   BIWEEKLY
@@ -49,6 +54,7 @@ model User {
 model Loan {
   id              String         @id @default(cuid())
   name            String
+  type            LoanType       @default(STANDARD)
   imageUrl        String?
   minAmount       Decimal        @db.Decimal(12, 2)
   maxAmount       Decimal        @db.Decimal(12, 2)
@@ -73,6 +79,10 @@ model Debt {
   amount            Decimal   @db.Decimal(12, 2)
   installments      Int
   interestStartDate DateTime? @db.Date
+  productName       String?
+  productUrl        String?
+  productImageUrl   String?
+  purchaseDate      DateTime? @db.Date
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
