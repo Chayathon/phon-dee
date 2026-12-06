@@ -15,6 +15,7 @@ import {
     calculateInstallment,
     oddDays,
     principalSchedule,
+    roundMoney,
 } from "@/lib/interest";
 import {
     adjustLoanBalance,
@@ -23,7 +24,10 @@ import {
     returnToLoan,
 } from "@/lib/loan-balance";
 import { pushMessage } from "@/lib/line";
-import { parseDebtorForm } from "@/app/actions/debtors/debtor.parsers";
+import {
+    parseDebtorForm,
+    parsePayLaterForm,
+} from "@/app/actions/debtors/debtor.parsers";
 import {
     summaryMessage,
     type ReminderItem,
@@ -36,8 +40,13 @@ import {
 import type {
     BulkRemindResult,
     DebtorFields,
+    PayLaterFields,
 } from "@/app/actions/debtors/debtor.types";
 import type { DebtorLoanTerms } from "@/app/(main)/manage/debtors/lib/debtor.schemas";
+import {
+    removeProductImage,
+    uploadProductImage,
+} from "@/app/(main)/manage/debtors/lib/product-image";
 import type { Loan } from "@/app/generated/prisma/client";
 
 const PATH = "/manage/debtors";
@@ -86,6 +95,118 @@ function buildSchedule(debtId: string, loan: Loan, fields: DebtorFields) {
     }));
 }
 
+/**
+ * Pay Later rows: the admin-set installment amount every period, with the
+ * product price split evenly as principal (returned to the loan as it's paid).
+ */
+function buildPayLaterSchedule(
+    debtId: string,
+    loan: Loan,
+    fields: Omit<PayLaterFields, "image">,
+) {
+    const payment = roundMoney(fields.installmentAmount);
+    const principals = principalSchedule(fields.amount, fields.installments);
+    return principals.map((principal, i) => ({
+        debtId,
+        amount: payment,
+        principal,
+        dueDate: toDate(addPeriods(fields.firstDueDate, i, loan.frequency)),
+    }));
+}
+
+function payLaterDebtData(fields: Omit<PayLaterFields, "image">) {
+    return {
+        amount: fields.amount,
+        installments: fields.installments,
+        productName: fields.productName,
+        productUrl: fields.productUrl,
+        purchaseDate: toDate(fields.purchaseDate),
+    };
+}
+
+async function createPayLaterDebtor(
+    userId: string,
+    loan: Loan,
+    formData: FormData,
+): Promise<ActionResult> {
+    const parsed = parsePayLaterForm(formData, loanTerms(loan));
+    if (!parsed.ok) return parsed;
+    const { image, ...fields } = parsed.data;
+
+    // Upload outside the transaction so it doesn't hold the loan row lock.
+    const imageUrl = image ? await uploadProductImage(image) : null;
+    try {
+        await prisma.$transaction(async (tx) => {
+            await drawFromLoan(tx, loan.id, fields.amount);
+            const debt = await tx.debt.create({
+                data: {
+                    userId,
+                    loanId: loan.id,
+                    ...payLaterDebtData(fields),
+                    productImageUrl: imageUrl,
+                },
+            });
+            await tx.installment.createMany({
+                data: buildPayLaterSchedule(debt.id, loan, fields),
+            });
+        });
+    } catch (e) {
+        await removeProductImage(imageUrl);
+        throw e;
+    }
+    return { ok: true };
+}
+
+async function updatePayLaterDebtor(
+    id: string,
+    loan: Loan,
+    formData: FormData,
+): Promise<ActionResult> {
+    const parsed = parsePayLaterForm(formData, loanTerms(loan));
+    if (!parsed.ok) return parsed;
+    const { image, ...fields } = parsed.data;
+
+    const uploaded = image ? await uploadProductImage(image) : null;
+    let previousImage: string | null;
+    try {
+        previousImage = await prisma.$transaction(async (tx) => {
+            await lockRow(tx, "Debt", id);
+            const debt = await tx.debt.findUnique({ where: { id } });
+            if (!debt) throw new ActionError("ไม่พบลูกหนี้");
+
+            const paidCount = await tx.installment.count({
+                where: { debtId: id, paid: true },
+            });
+            if (paidCount > 0)
+                throw new ActionError("ไม่สามารถแก้ไขได้ เนื่องจากมีการชำระงวดแล้ว");
+
+            await adjustLoanBalance(
+                tx,
+                debt.loanId,
+                Number(debt.amount) - fields.amount,
+            );
+            await tx.debt.update({
+                where: { id },
+                data: {
+                    ...payLaterDebtData(fields),
+                    productImageUrl: uploaded ?? debt.productImageUrl,
+                },
+            });
+            await tx.installment.deleteMany({ where: { debtId: id } });
+            await tx.installment.createMany({
+                data: buildPayLaterSchedule(id, loan, fields),
+            });
+            return debt.productImageUrl;
+        });
+    } catch (e) {
+        await removeProductImage(uploaded);
+        throw e;
+    }
+
+    if (uploaded) await removeProductImage(previousImage);
+    return { ok: true };
+}
+
 export async function createDebtor(formData: FormData): Promise<ActionResult> {
     if (!(await isAdmin())) return FORBIDDEN;
 
@@ -103,6 +224,13 @@ export async function createDebtor(formData: FormData): Promise<ActionResult> {
                 ok: false,
                 error: "ไม่พบสินเชื่อหรือสินเชื่อถูกปิดใช้งาน",
             };
+
+        if (loan.type === "PAY_LATER") {
+            const res = await createPayLaterDebtor(userId, loan, formData);
+            if (!res.ok) return res;
+            revalidate();
+            return { ok: true };
+        }
 
         const parsed = parseDebtorForm(formData, loanTerms(loan));
         if (!parsed.ok) return parsed;
@@ -139,6 +267,19 @@ export async function updateDebtor(
     if (!(await isAdmin())) return FORBIDDEN;
 
     try {
+        // A loan's type never changes, so this can be read before locking.
+        const target = await prisma.debt.findUnique({
+            where: { id },
+            include: { loan: true },
+        });
+        if (!target) return { ok: false, error: "ไม่พบลูกหนี้" };
+        if (target.loan.type === "PAY_LATER") {
+            const res = await updatePayLaterDebtor(id, target.loan, formData);
+            if (!res.ok) return res;
+            revalidate();
+            return { ok: true };
+        }
+
         const result = await prisma.$transaction(
             async (tx): Promise<ActionResult> => {
                 // Serializes with payInstallment/deleteDebtor on this debt, so a
@@ -195,7 +336,7 @@ export async function deleteDebtor(id: string): Promise<ActionResult> {
     if (!(await isAdmin())) return FORBIDDEN;
 
     try {
-        await prisma.$transaction(async (tx) => {
+        const productImage = await prisma.$transaction(async (tx) => {
             await lockRow(tx, "Debt", id);
             const debt = await tx.debt.findUnique({ where: { id } });
             if (!debt) throw new ActionError("ไม่พบลูกหนี้");
@@ -207,8 +348,10 @@ export async function deleteDebtor(id: string): Promise<ActionResult> {
             await returnToLoan(tx, debt.loanId, Number(_sum.principal) ?? 0);
 
             await tx.debt.delete({ where: { id } });
+            return debt.productImageUrl;
         });
 
+        await removeProductImage(productImage);
         revalidate();
         return { ok: true };
     } catch (e) {
@@ -259,7 +402,7 @@ export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
             };
             for (const r of dueInstallments(rows, todayIso)) {
                 group.items.push({
-                    loanName: debt.loan.name,
+                    loanName: debt.productName ?? debt.loan.name,
                     borrowed: Number(debt.amount),
                     installmentNo: r.no,
                     installmentCount: rows.length,

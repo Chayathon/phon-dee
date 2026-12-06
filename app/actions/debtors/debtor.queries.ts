@@ -2,6 +2,7 @@ import "server-only";
 
 import prisma from "@/lib/prisma";
 import { isAdmin } from "@/lib/guard";
+import { toFileUrl } from "@/lib/file";
 import { toIso, today } from "@/lib/date";
 import { defaultInterestStartDate, roundMoney } from "@/lib/interest";
 import type {
@@ -27,7 +28,7 @@ export async function listDebtors(): Promise<DebtorItem[]> {
         orderBy: { createdAt: "desc" },
         include: {
             user: { select: { name: true, picture: true } },
-            loan: { select: { name: true, frequency: true } },
+            loan: { select: { name: true, type: true, frequency: true } },
             installmentItems: { orderBy: { dueDate: "asc" } },
         },
     });
@@ -58,6 +59,7 @@ export async function listDebtors(): Promise<DebtorItem[]> {
             userPicture: d.user.picture,
             loanId: d.loanId,
             loanName: d.loan.name,
+            loanType: d.loan.type,
             frequency: d.loan.frequency,
             amount: Number(d.amount),
             installments: d.installments,
@@ -81,6 +83,19 @@ export async function listDebtors(): Promise<DebtorItem[]> {
             remaining: sum(unpaid, "amount"),
             outstandingPrincipal: sum(unpaid, "principal"),
             schedule,
+            product:
+                d.loan.type === "PAY_LATER" && d.productName
+                    ? {
+                          name: d.productName,
+                          url: d.productUrl,
+                          imageUrl: d.productImageUrl
+                              ? toFileUrl(d.productImageUrl)
+                              : null,
+                          purchaseDate: d.purchaseDate
+                              ? toIso(d.purchaseDate)
+                              : "",
+                      }
+                    : null,
         };
     });
 }

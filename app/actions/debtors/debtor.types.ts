@@ -1,4 +1,7 @@
-import type { Frequency } from "@/app/actions/loans/loan.types";
+import type { z } from "zod";
+
+import type { payLaterSchema } from "@/app/(main)/manage/debtors/lib/debtor.schemas";
+import type { Frequency, LoanType } from "@/app/actions/loans/loan.types";
 
 export type UserOption = {
     id: string;
@@ -23,6 +26,7 @@ export type DebtorItem = {
     userPicture: string | null;
     loanId: string;
     loanName: string;
+    loanType: LoanType;
     frequency: Frequency;
     amount: number;
     installments: number;
@@ -36,6 +40,14 @@ export type DebtorItem = {
     remaining: number;
     outstandingPrincipal: number;
     schedule: DebtorInstallment[];
+    product: DebtorProduct | null;
+};
+
+export type DebtorProduct = {
+    name: string;
+    url: string | null;
+    imageUrl: string | null;
+    purchaseDate: string;
 };
 
 export type DebtorFields = {
@@ -52,6 +64,16 @@ export type ParseResult =
           ok: false;
           error: string;
           fieldErrors: Partial<Record<keyof DebtorFields, string[]>>;
+      };
+
+export type PayLaterFields = z.output<ReturnType<typeof payLaterSchema>>;
+
+export type PayLaterParseResult =
+    | { ok: true; data: PayLaterFields }
+    | {
+          ok: false;
+          error: string;
+          fieldErrors: Partial<Record<keyof PayLaterFields, string[]>>;
       };
 
 export type BulkRemindResult =
