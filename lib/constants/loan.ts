@@ -20,3 +20,11 @@ export const INTEREST_METHOD_LABELS: Record<InterestMethod, string> = {
     EFFECTIVE: "ลดต้นลดดอก (Effective Rate)",
     FLAT: "คงที่ (Flat Rate)",
 };
+
+export const LOAN_TYPES = ["STANDARD", "PAY_LATER"] as const;
+export type LoanType = (typeof LOAN_TYPES)[number];
+
+export const LOAN_TYPE_LABELS: Record<LoanType, string> = {
+    STANDARD: "สินเชื่อทั่วไป (Standard Loan)",
+    PAY_LATER: "ผ่อนสินค้า (Pay Later)",
+};
