@@ -26,6 +26,14 @@ export type MyDebtItem = {
     overdueCount: number;
     nextDue: MyNextDue | null;
     schedule: MyInstallment[];
+    product: MyDebtProduct | null;
+};
+
+export type MyDebtProduct = {
+    name: string;
+    url: string | null;
+    imageUrl: string | null;
+    purchaseDate: string;
 };
 
 export type MyDebtsResult = {

@@ -29,7 +29,12 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
                 orderBy: { createdAt: "desc" },
                 include: {
                     loan: {
-                        select: { name: true, imageUrl: true, frequency: true },
+                        select: {
+                            name: true,
+                            type: true,
+                            imageUrl: true,
+                            frequency: true,
+                        },
                     },
                     installmentItems: { orderBy: { dueDate: "asc" } },
                 },
@@ -70,6 +75,19 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
                 ? { ...next, state: dueState(next.dueDate, todayIso) }
                 : null,
             schedule,
+            product:
+                loan.type === "PAY_LATER" && d.productName
+                    ? {
+                          name: d.productName,
+                          url: d.productUrl,
+                          imageUrl: d.productImageUrl
+                              ? toFileUrl(d.productImageUrl)
+                              : null,
+                          purchaseDate: d.purchaseDate
+                              ? toIso(d.purchaseDate)
+                              : "",
+                      }
+                    : null,
         };
     });
 
