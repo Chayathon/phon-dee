@@ -79,7 +79,8 @@ export function DebtorPayDialog({
                         ยืนยันรับชำระงวดที่ {shown?.no}?
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        {debtor.userName ?? "ลูกหนี้"} · {debtor.loanName}
+                        {debtor.userName ?? "ลูกหนี้"} ·{" "}
+                        {debtor.product?.name ?? debtor.loanName}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
 

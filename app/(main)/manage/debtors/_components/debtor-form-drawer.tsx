@@ -1,24 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { ArrowLeft, CalendarDays, Check, Search } from "lucide-react";
-import { createDebtor, updateDebtor } from "@/app/actions/debtors/debtor";
-import { parseDebtorForm } from "@/app/actions/debtors/debtor.parsers";
+import { useState } from "react";
+import { ArrowLeft, ChevronRight, Search } from "lucide-react";
 import type {
-    DebtorFields,
     DebtorItem,
     UserOption,
 } from "@/app/actions/debtors/debtor.types";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
-import { FREQUENCY_LABELS, INTEREST_METHOD_LABELS } from "@/lib/constants/loan";
-import { thaiDate, toDate, toIso, today } from "@/lib/date";
-import { baht } from "@/lib/format";
-import { calculateInstallment, oddDays, roundMoney } from "@/lib/interest";
+import { LOAN_TYPE_LABELS, LOAN_TYPES } from "@/lib/constants/loan";
+import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/user-avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { Calendar } from "@/components/ui/calendar";
 import {
     Drawer,
     DrawerContent,
@@ -26,19 +18,12 @@ import {
     DrawerHeader,
     DrawerTitle,
 } from "@/components/ui/drawer";
-import { FieldError } from "@/components/ui/field-error";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
     InputGroup,
     InputGroupAddon,
     InputGroupInput,
 } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
 import {
     Stepper,
     StepperIndicator,
@@ -47,9 +32,9 @@ import {
     StepperTitle,
     StepperTrigger,
 } from "@/components/ui/stepper";
-import { Switch } from "@/components/ui/switch";
-import { toast } from "@/components/ui/toast";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LoanSummary } from "./loan-summary";
+import { PayLaterDetailsStep } from "./pay-later-details-step";
+import { StandardLoanDetailsStep } from "./standard-loan-details-step";
 
 type DebtorFormDrawerProps = {
     open: boolean;
@@ -151,6 +136,7 @@ function DebtorWizard({
             )}
             {step === 2 && (
                 <LoanStep
+                    user={user}
                     loans={loans.filter((l) => l.active)}
                     onBack={() => setStep(1)}
                     onSelect={(l) => {
@@ -159,8 +145,17 @@ function DebtorWizard({
                     }}
                 />
             )}
-            {step === 3 && user && loan && (
-                <DetailsStep
+            {step === 3 && user && loan?.type === "PAY_LATER" && (
+                <PayLaterDetailsStep
+                    debtor={debtor}
+                    user={user}
+                    loan={loan}
+                    onBack={debtor ? undefined : () => setStep(2)}
+                    onDone={onDone}
+                />
+            )}
+            {step === 3 && user && loan && loan.type !== "PAY_LATER" && (
+                <StandardLoanDetailsStep
                     debtor={debtor}
                     user={user}
                     loan={loan}
@@ -232,27 +227,56 @@ function UserStep({
     );
 }
 
+// Smallest amount a new debt on this loan can draw; below it the loan can't be used.
+function minDraw(loan: LoanItem) {
+    return loan.type === "PAY_LATER" ? 0.01 : loan.minAmount;
+}
+
 function LoanStep({
+    user,
     loans,
     onBack,
     onSelect,
 }: {
+    user?: UserOption;
     loans: LoanItem[];
     onBack: () => void;
     onSelect: (loan: LoanItem) => void;
 }) {
+    const groups = LOAN_TYPES.map((type) => ({
+        type,
+        loans: loans
+            .filter((l) => l.type === type)
+            .sort(
+                (a, b) =>
+                    Number(a.availableAmount < minDraw(a)) -
+                    Number(b.availableAmount < minDraw(b)),
+            ),
+    })).filter((g) => g.loans.length > 0);
+    const showHeadings = groups.length > 1;
+
     return (
         <div className="flex min-h-0 flex-col gap-3 p-4">
-            <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                onClick={onBack}
-            >
-                <ArrowLeft /> ย้อนกลับ
-            </Button>
-            <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
-                {loans.length === 0 && (
+            <div className="flex items-center justify-between gap-2">
+                <Button variant="ghost" size="sm" onClick={onBack}>
+                    <ArrowLeft /> ย้อนกลับ
+                </Button>
+                {user && (
+                    <span className="flex min-w-0 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-1 text-sm">
+                        <UserAvatar
+                            name={user.name}
+                            picture={user.picture}
+                            className="size-6"
+                        />
+                        <span className="truncate">
+                            {user.name ?? "ไม่ระบุชื่อ"}
+                        </span>
+                    </span>
+                )}
+            </div>
+
+            <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+                {groups.length === 0 && (
                     <Empty className="p-6">
                         <EmptyHeader>
                             <EmptyTitle className="text-sm font-normal text-muted-foreground">
@@ -261,337 +285,51 @@ function LoanStep({
                         </EmptyHeader>
                     </Empty>
                 )}
-                {loans.map((l) => (
-                    <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => onSelect(l)}
-                        className="grid gap-1 rounded-2xl border p-3 text-left hover:bg-muted"
-                    >
-                        <span className="font-medium">{l.name}</span>
-                        <span className="text-sm text-muted-foreground">
-                            {baht(l.minAmount)} – {baht(l.maxAmount)} ·{" "}
-                            {l.interestRate}% ต่อปี ·{" "}
-                            {FREQUENCY_LABELS[l.frequency]}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            {INTEREST_METHOD_LABELS[l.interestMethod]}
-                        </span>
-                        <span className="flex flex-wrap gap-1">
-                            {l.installments.map((n) => (
-                                <Badge
-                                    key={n}
-                                    variant="outline"
-                                    className="tabular-nums"
-                                >
-                                    {n} งวด
-                                </Badge>
-                            ))}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            เบิกได้คงเหลือ {baht(l.availableAmount)}
-                        </span>
-                    </button>
+                {groups.map((g) => (
+                    <section key={g.type} className="grid gap-2">
+                        {showHeadings && (
+                            <h3 className="px-1 text-xs font-medium text-muted-foreground">
+                                {LOAN_TYPE_LABELS[g.type]}
+                            </h3>
+                        )}
+                        {g.loans.map((l) => (
+                            <LoanOption
+                                key={l.id}
+                                loan={l}
+                                onSelect={() => onSelect(l)}
+                            />
+                        ))}
+                    </section>
                 ))}
             </div>
         </div>
     );
 }
 
-function DetailsStep({
-    debtor,
-    user,
+function LoanOption({
     loan,
-    onBack,
-    onDone,
+    onSelect,
 }: {
-    debtor?: DebtorItem;
-    user: UserOption;
     loan: LoanItem;
-    onBack?: () => void;
-    onDone: () => void;
+    onSelect: () => void;
 }) {
-    const [amount, setAmount] = useState(debtor ? String(debtor.amount) : "");
-    const [installments, setInstallments] = useState<number | undefined>(
-        debtor?.installments,
-    );
-    const [firstDueDate, setFirstDueDate] = useState(
-        debtor?.firstDueDate ?? "",
-    );
-    const [interestStartDate, setInterestStartDate] = useState(
-        debtor?.interestStartDate ?? today(),
-    );
-    const [roundUp, setRoundUp] = useState(
-        debtor ? debtor.payment % 10 === 0 : true,
-    );
-    const available = loan.availableAmount + (debtor?.amount ?? 0);
-    const maxAmount = Math.min(loan.maxAmount, available);
-
-    const principal = Number(amount);
-    const extraDays =
-        firstDueDate && interestStartDate < firstDueDate
-            ? oddDays(interestStartDate, firstDueDate, loan.frequency)
-            : 0;
-    const preview =
-        principal > 0 && installments
-            ? calculateInstallment({
-                  principal,
-                  annualRate: loan.interestRate,
-                  installments,
-                  frequency: loan.frequency,
-                  method: loan.interestMethod,
-                  roundUp,
-                  extraDays,
-              })
-            : null;
-    const firstDiff = preview
-        ? roundMoney(preview.firstPayment - preview.payment)
-        : 0;
-
-    const [errors, setErrors] = useState<
-        Partial<Record<keyof DebtorFields, string[]>>
-    >({});
-    const [pending, startTransition] = useTransition();
-
-    function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-
-        const formData = new FormData();
-        formData.set("userId", user.id);
-        formData.set("loanId", loan.id);
-        formData.set("amount", amount);
-        formData.set("installments", String(installments ?? ""));
-        formData.set("firstDueDate", firstDueDate);
-        formData.set("interestStartDate", interestStartDate);
-        formData.set("roundUp", String(roundUp));
-
-        const parsed = parseDebtorForm(formData, { ...loan, maxAmount });
-        if (!parsed.ok) {
-            setErrors(parsed.fieldErrors);
-            return;
-        }
-        setErrors({});
-
-        startTransition(async () => {
-            const res = debtor
-                ? await updateDebtor(debtor.id, formData)
-                : await createDebtor(formData);
-            if (res.ok) {
-                toast.add({
-                    title: debtor ? "แก้ไขลูกหนี้สำเร็จ" : "เพิ่มลูกหนี้สำเร็จ",
-                    description: user.name ?? loan.name,
-                    type: "success",
-                });
-                onDone();
-            } else
-                toast.add({
-                    title: "ไม่สามารถบันทึกข้อมูลลูกหนี้ได้",
-                    description: res.error,
-                    type: "error",
-                });
-        });
-    }
+    const exhausted = loan.availableAmount < minDraw(loan);
 
     return (
-        <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4"
+        <button
+            type="button"
+            onClick={onSelect}
+            disabled={exhausted}
+            className="group flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
         >
-            {onBack && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="self-start"
-                    onClick={onBack}
-                >
-                    <ArrowLeft /> ย้อนกลับ
-                </Button>
-            )}
-
-            <div className="grid gap-2">
-                <Label htmlFor="debtor-amount">
-                    จำนวนเงินที่กู้ ({baht(loan.minAmount)} – {baht(maxAmount)})
-                </Label>
-                <InputGroup>
-                    <InputGroupInput
-                        id="debtor-amount"
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        min={loan.minAmount}
-                        max={maxAmount}
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        aria-invalid={!!errors.amount}
-                    />
-                    <InputGroupAddon>฿</InputGroupAddon>
-                </InputGroup>
-                <FieldError errors={errors.amount} />
-                {available < loan.maxAmount && (
-                    <p className="text-xs text-muted-foreground">
-                        สินเชื่อนี้เบิกได้คงเหลือ {baht(available)}
-                    </p>
+            <LoanSummary loan={loan} exhausted={exhausted} />
+            <ChevronRight
+                aria-hidden
+                className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5",
+                    exhausted && "invisible",
                 )}
-            </div>
-
-            <div className="grid gap-2">
-                <Label id="debtor-installments-label">จำนวนงวด</Label>
-                <ToggleGroup
-                    aria-labelledby="debtor-installments-label"
-                    variant="outline"
-                    className="w-full flex-wrap"
-                    value={installments ? [String(installments)] : []}
-                    onValueChange={(v) =>
-                        setInstallments(v[0] ? Number(v[0]) : undefined)
-                    }
-                >
-                    {loan.installments.map((n) => (
-                        <ToggleGroupItem key={n} value={String(n)}>
-                            {n}
-                        </ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
-                <FieldError errors={errors.installments} />
-            </div>
-
-            <DateField
-                id="debtor-interest-start"
-                label="วันที่เริ่มคิดดอกเบี้ย"
-                value={interestStartDate}
-                onChange={setInterestStartDate}
-                errors={errors.interestStartDate}
             />
-
-            <DateField
-                id="debtor-first-due"
-                label="วันที่ชำระงวดแรก"
-                value={firstDueDate}
-                onChange={setFirstDueDate}
-                errors={errors.firstDueDate}
-            />
-
-            <div className="flex items-center justify-between rounded-2xl border p-3">
-                <div className="grid gap-0.5">
-                    <Label htmlFor="debtor-round">ปัดเศษขึ้นเป็น 10 บาท</Label>
-                    <span className="text-xs text-muted-foreground">
-                        ปัดยอดชำระแต่ละงวดขึ้นเป็นหลัก 10 บาท
-                    </span>
-                </div>
-                <Switch
-                    id="debtor-round"
-                    checked={roundUp}
-                    onCheckedChange={setRoundUp}
-                />
-            </div>
-
-            {preview && (
-                <div className="grid gap-1 rounded-2xl bg-muted p-3 text-sm">
-                    <div className="flex justify-between">
-                        <span>ชำระต่องวด</span>
-                        <strong>{baht(preview.payment)}</strong>
-                    </div>
-                    {preview.payment !== preview.rawPayment && (
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>ก่อนปัดเศษ</span>
-                            <span>{baht(preview.rawPayment)}</span>
-                        </div>
-                    )}
-                    {firstDiff !== 0 && (
-                        <>
-                            <div className="flex justify-between">
-                                <span>ชำระงวดแรก</span>
-                                <strong>{baht(preview.firstPayment)}</strong>
-                            </div>
-                            <div className="flex justify-between text-xs text-muted-foreground">
-                                <span>
-                                    {firstDiff > 0
-                                        ? "ดอกเบี้ยเพิ่ม"
-                                        : "ดอกเบี้ยลด"}{" "}
-                                    ({Math.abs(extraDays)} วัน)
-                                </span>
-                                <span>
-                                    {firstDiff > 0 ? "+" : "−"}
-                                    {baht(Math.abs(firstDiff))}
-                                </span>
-                            </div>
-                        </>
-                    )}
-                    <div className="flex justify-between text-muted-foreground">
-                        <span>ดอกเบี้ยรวม</span>
-                        <span>{baht(preview.totalInterest)}</span>
-                    </div>
-                    <div className="flex justify-between text-muted-foreground">
-                        <span>ยอดชำระรวม</span>
-                        <span>{baht(preview.totalPayment)}</span>
-                    </div>
-                </div>
-            )}
-
-            <Button type="submit" size="lg" disabled={pending}>
-                {pending ? (
-                    <Spinner data-icon="inline-start" />
-                ) : (
-                    <Check data-icon="inline-start" />
-                )}
-                {pending ? "กำลังบันทึก…" : "บันทึก"}
-            </Button>
-        </form>
-    );
-}
-
-function DateField({
-    id,
-    label,
-    value,
-    onChange,
-    errors,
-}: {
-    id: string;
-    label: string;
-    value: string;
-    onChange: (iso: string) => void;
-    errors?: string[];
-}) {
-    const [open, setOpen] = useState(false);
-
-    return (
-        <div className="grid gap-2">
-            <Label id={`${id}-label`}>{label}</Label>
-            <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger
-                    render={
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="justify-start font-normal"
-                            aria-labelledby={`${id}-label ${id}-value`}
-                            aria-invalid={!!errors}
-                        />
-                    }
-                >
-                    <CalendarDays />
-                    <span
-                        id={`${id}-value`}
-                        className={value ? undefined : "text-muted-foreground"}
-                    >
-                        {value ? thaiDate(value) : "เลือกวันที่"}
-                    </span>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                    <Calendar
-                        mode="single"
-                        timeZone="UTC"
-                        selected={value ? toDate(value) : undefined}
-                        onSelect={(d) => {
-                            if (d) onChange(toIso(d));
-                            setOpen(false);
-                        }}
-                    />
-                </PopoverContent>
-            </Popover>
-            <FieldError errors={errors} />
-        </div>
+        </button>
     );
 }

@@ -18,6 +18,7 @@ import type {
 import { BalanceHero } from "@/components/debt/balance-hero";
 import { type DetailItem, DetailGrid } from "@/components/detail-grid";
 import { InstallmentTimeline } from "@/components/debt/installment-timeline";
+import { ProductInfo } from "@/components/debt/product-info";
 import { DebtStatusBadge, debtStatus } from "@/components/debt/status-badge";
 import { UserAvatar } from "@/components/user-avatar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -105,7 +106,11 @@ export function DebtorDetailDrawer({
                     <BalanceHero
                         label="คงเหลือ"
                         amount={debtor.remaining}
-                        caption={`จากยอดกู้ ${baht(debtor.amount)}`}
+                        caption={
+                            debtor.product
+                                ? `ราคาสินค้า ${baht(debtor.amount)}`
+                                : `จากยอดกู้ ${baht(debtor.amount)}`
+                        }
                         progress={{
                             value: percent(debtor.paidCount, debtor.installments),
                             label: `ชำระแล้ว ${debtor.paidCount}/${debtor.installments} งวด`,
@@ -125,6 +130,13 @@ export function DebtorDetailDrawer({
                                 ควรติดตามทวงชำระโดยเร็ว
                             </AlertDescription>
                         </Alert>
+                    )}
+
+                    {debtor.product && (
+                        <ProductInfo
+                            {...debtor.product}
+                            price={debtor.amount}
+                        />
                     )}
 
                     <DetailGrid items={details} />

@@ -1,4 +1,10 @@
-import { MessageCircle, Pencil, Trash2 } from "lucide-react";
+import {
+    Banknote,
+    MessageCircle,
+    Pencil,
+    ShoppingBag,
+    Trash2,
+} from "lucide-react";
 import type { DebtorItem } from "@/app/actions/debtors/debtor.types";
 import { DebtStatusBadge, debtStatus } from "@/components/debt/status-badge";
 import { InstallmentProgress } from "@/components/debt/installment-progress";
@@ -85,10 +91,24 @@ export function DebtorCard({
                         {debtor.userName ?? "ไม่ระบุชื่อ"}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                        ยอดกู้ {baht(debtor.amount)} · {debtor.loanName}
+                        {debtor.loanName}
                     </p>
                 </div>
                 <DebtStatusBadge status={status} />
+            </div>
+
+            <div className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-sm">
+                {debtor.product ? (
+                    <ShoppingBag className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                ) : (
+                    <Banknote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                )}
+                <p className="line-clamp-2 min-w-0 flex-1 break-words">
+                    {debtor.product?.name ?? "ยอดกู้"}
+                </p>
+                <p className="shrink-0 font-semibold tabular-nums">
+                    {baht(debtor.amount)}
+                </p>
             </div>
 
             <div className="flex items-end justify-between gap-3">
