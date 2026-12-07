@@ -22,12 +22,15 @@ import {
     FREQUENCY_LABELS,
     INTEREST_METHODS,
     INTEREST_METHOD_LABELS,
+    LOAN_TYPES,
+    LOAN_TYPE_LABELS,
 } from "@/lib/constants/loan";
 import type {
     Frequency,
     InterestMethod,
     LoanFields,
     LoanItem,
+    LoanType,
 } from "@/app/actions/loans/loan.types";
 import {
     InputGroup,
@@ -62,6 +65,8 @@ export function LoanFormDrawer({
 }
 
 function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
+    const [type, setType] = useState<LoanType>(loan?.type ?? "STANDARD");
+    const payLater = type === "PAY_LATER";
     const [frequency, setFrequency] = useState<Frequency>(
         loan?.frequency ?? "MONTHLY",
     );
@@ -92,6 +97,7 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
     function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
+        formData.set("type", type);
         formData.set("frequency", frequency);
         formData.set("interestMethod", interestMethod);
         installments.forEach((n) => formData.append("installments", String(n)));
@@ -109,9 +115,7 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
                 : await createLoan(formData);
             if (res.ok) {
                 toast.add({
-                    title: loan
-                        ? "แก้ไขสินเชื่อสำเร็จ"
-                        : "สร้างสินเชื่อใหม่สำเร็จ",
+                    title: loan ? "แก้ไขสินเชื่อสำเร็จ" : "สร้างสินเชื่อใหม่สำเร็จ",
                     description: String(formData.get("name")),
                     type: "success",
                 });
@@ -128,9 +132,7 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
     return (
         <>
             <DrawerHeader>
-                <DrawerTitle>
-                    {loan ? "แก้ไขสินเชื่อ" : "เพิ่มสินเชื่อใหม่"}
-                </DrawerTitle>
+                <DrawerTitle>{loan ? "แก้ไขสินเชื่อ" : "เพิ่มสินเชื่อใหม่"}</DrawerTitle>
                 <DrawerDescription>
                     {loan
                         ? "แก้ไขข้อมูลสินเชื่อ"
@@ -142,6 +144,28 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
                 noValidate
                 className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4"
             >
+                <div className="grid gap-2">
+                    <Label id="loan-type-label">ประเภทสินเชื่อ</Label>
+                    <ToggleGroup
+                        aria-labelledby="loan-type-label"
+                        variant="outline"
+                        value={[type]}
+                        disabled={!!loan}
+                        onValueChange={(v) => v[0] && setType(v[0] as LoanType)}
+                    >
+                        {LOAN_TYPES.map((t) => (
+                            <ToggleGroupItem key={t} value={t}>
+                                {LOAN_TYPE_LABELS[t]}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    {loan && (
+                        <p className="text-xs text-muted-foreground">
+                            เปลี่ยนประเภทสินเชื่อหลังสร้างแล้วไม่ได้
+                        </p>
+                    )}
+                </div>
+
                 <div className="grid gap-2">
                     <Label htmlFor="loan-name">ชื่อสินเชื่อ</Label>
                     <Input
@@ -180,36 +204,44 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
                     <legend className="mb-2 text-sm leading-none font-medium">
                         วงเงินที่กู้ได้
                     </legend>
-                    <div className="grid grid-cols-2 items-start gap-3">
-                        <div className="grid gap-2">
-                            <Label
-                                htmlFor="loan-min"
-                                className="text-muted-foreground"
-                            >
-                                ขั้นต่ำ
-                            </Label>
-                            <InputGroup>
-                                <InputGroupInput
-                                    id="loan-min"
-                                    name="minAmount"
-                                    placeholder="1000"
-                                    type="number"
-                                    inputMode="decimal"
-                                    min={1}
-                                    step="any"
-                                    defaultValue={loan?.minAmount}
-                                    aria-invalid={!!errors.minAmount}
-                                />
-                                <InputGroupAddon>฿</InputGroupAddon>
-                            </InputGroup>
-                            <FieldError errors={errors.minAmount} />
-                        </div>
+                    <div
+                        className={
+                            payLater
+                                ? "grid items-start gap-3"
+                                : "grid grid-cols-2 items-start gap-3"
+                        }
+                    >
+                        {!payLater && (
+                            <div className="grid gap-2">
+                                <Label
+                                    htmlFor="loan-min"
+                                    className="text-muted-foreground"
+                                >
+                                    ขั้นต่ำ
+                                </Label>
+                                <InputGroup>
+                                    <InputGroupInput
+                                        id="loan-min"
+                                        name="minAmount"
+                                        placeholder="1000"
+                                        type="number"
+                                        inputMode="decimal"
+                                        min={1}
+                                        step="any"
+                                        defaultValue={loan?.minAmount}
+                                        aria-invalid={!!errors.minAmount}
+                                    />
+                                    <InputGroupAddon>฿</InputGroupAddon>
+                                </InputGroup>
+                                <FieldError errors={errors.minAmount} />
+                            </div>
+                        )}
                         <div className="grid gap-2">
                             <Label
                                 htmlFor="loan-max"
                                 className="text-muted-foreground"
                             >
-                                สูงสุด
+                                {payLater ? "วงเงินสูงสุดต่อรายการ" : "สูงสุด"}
                             </Label>
                             <InputGroup>
                                 <InputGroupInput
@@ -249,51 +281,54 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
                     <FieldError errors={errors.frequency} />
                 </div>
 
-                <div className="grid gap-2">
-                    <Label id="loan-interest-method-label">
-                        วิธีคิดดอกเบี้ย
-                    </Label>
-                    <ToggleGroup
-                        aria-labelledby="loan-interest-method-label"
-                        variant="outline"
-                        value={[interestMethod]}
-                        onValueChange={(v) =>
-                            v[0] && setInterestMethod(v[0] as InterestMethod)
-                        }
-                    >
-                        {INTEREST_METHODS.map((m) => (
-                            <ToggleGroupItem key={m} value={m}>
-                                {INTEREST_METHOD_LABELS[m]}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                    <FieldError errors={errors.interestMethod} />
-                </div>
+                {!payLater && (
+                    <div className="grid gap-2">
+                        <Label id="loan-interest-method-label">
+                            วิธีคิดดอกเบี้ย
+                        </Label>
+                        <ToggleGroup
+                            aria-labelledby="loan-interest-method-label"
+                            variant="outline"
+                            value={[interestMethod]}
+                            onValueChange={(v) =>
+                                v[0] &&
+                                setInterestMethod(v[0] as InterestMethod)
+                            }
+                        >
+                            {INTEREST_METHODS.map((m) => (
+                                <ToggleGroupItem key={m} value={m}>
+                                    {INTEREST_METHOD_LABELS[m]}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
+                        <FieldError errors={errors.interestMethod} />
+                    </div>
+                )}
+
+                {!payLater && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="loan-rate">อัตราดอกเบี้ย (ต่อปี)</Label>
+                        <InputGroup>
+                            <InputGroupInput
+                                id="loan-rate"
+                                name="interestRate"
+                                placeholder="15"
+                                type="number"
+                                inputMode="decimal"
+                                min={0}
+                                max={100}
+                                step="any"
+                                defaultValue={loan?.interestRate ?? 0}
+                                aria-invalid={!!errors.interestRate}
+                            />
+                            <InputGroupAddon>%</InputGroupAddon>
+                        </InputGroup>
+                        <FieldError errors={errors.interestRate} />
+                    </div>
+                )}
 
                 <div className="grid gap-2">
-                    <Label htmlFor="loan-rate">อัตราดอกเบี้ย (ต่อปี)</Label>
-                    <InputGroup>
-                        <InputGroupInput
-                            id="loan-rate"
-                            name="interestRate"
-                            placeholder="15"
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            max={100}
-                            step="any"
-                            defaultValue={loan?.interestRate ?? 0}
-                            aria-invalid={!!errors.interestRate}
-                        />
-                        <InputGroupAddon>%</InputGroupAddon>
-                    </InputGroup>
-                    <FieldError errors={errors.interestRate} />
-                </div>
-
-                <div className="grid gap-2">
-                    <Label id="loan-installments-label">
-                        จำนวนงวดที่ให้บริการ
-                    </Label>
+                    <Label id="loan-installments-label">จำนวนงวดที่ให้บริการ</Label>
                     <ToggleGroup
                         aria-labelledby="loan-installments-label"
                         multiple

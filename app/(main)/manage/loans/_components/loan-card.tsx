@@ -3,11 +3,14 @@
 import { useOptimistic, useTransition } from "react";
 import {
     Banknote,
+    Calculator,
     ListOrdered,
+    ShoppingBag,
     Pencil,
     Percent,
     Trash2,
     Users,
+    CalendarCheck,
 } from "lucide-react";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { setLoanActive } from "@/app/actions/loans/loans";
@@ -18,7 +21,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardFooter } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { FREQUENCY_LABELS, INTEREST_METHOD_LABELS } from "@/lib/constants/loan";
+import {
+    FREQUENCY_LABELS,
+    INTEREST_METHOD_LABELS,
+    LOAN_TYPE_LABELS,
+} from "@/lib/constants/loan";
 import { baht } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -55,18 +62,52 @@ export function LoanCard({ loan, onEdit, onDelete }: LoanCardProps) {
         });
     }
 
-    const details: DetailItem[] = [
-        {
-            label: "วงเงินต่อราย",
-            value: `${baht(loan.minAmount)} – ${baht(loan.maxAmount)}`,
-            icon: Banknote,
-        },
-        {
-            label: "ดอกเบี้ย",
-            value: `${loan.interestRate}% ต่อปี`,
-            icon: Percent,
-        },
-    ];
+    const standard = loan.type === "STANDARD";
+    const details: DetailItem[] = standard
+        ? [
+              {
+                  label: "รอบชำระ",
+                  value: FREQUENCY_LABELS[loan.frequency],
+                  icon: CalendarCheck,
+              },
+              {
+                  label: "วงเงินต่อราย",
+                  value: `${baht(loan.minAmount)} – ${baht(loan.maxAmount)}`,
+                  icon: Banknote,
+              },
+              {
+                  label: "วิธีคิดดอกเบี้ย",
+                  value: INTEREST_METHOD_LABELS[loan.interestMethod],
+                  icon: Calculator,
+              },
+              {
+                  label: "ดอกเบี้ย",
+                  value: `${loan.interestRate}% ต่อปี`,
+                  icon: Percent,
+              },
+          ]
+        : [
+              {
+                  label: "รอบชำระ",
+                  value: FREQUENCY_LABELS[loan.frequency],
+                  icon: CalendarCheck,
+              },
+              {
+                  label: "วงเงินต่อรายการ",
+                  value: `ไม่เกิน ${baht(loan.maxAmount)}`,
+                  icon: Banknote,
+              },
+              {
+                  label: "ยอดผ่อนต่องวด",
+                  value: "กำหนดตามสินค้า",
+                  icon: ShoppingBag,
+              },
+              {
+                  label: "ดอกเบี้ย",
+                  value: "รวมในยอดผ่อนแล้ว",
+                  icon: Percent,
+              },
+          ];
 
     return (
         <Card className="gap-4 rounded-3xl p-4">
@@ -82,8 +123,9 @@ export function LoanCard({ loan, onEdit, onDelete }: LoanCardProps) {
                 <div className="min-w-0 flex-1">
                     <h3 className="truncate font-semibold">{loan.name}</h3>
                     <p className="truncate text-xs text-muted-foreground">
-                        {FREQUENCY_LABELS[loan.frequency]} ·{" "}
-                        {INTEREST_METHOD_LABELS[loan.interestMethod]}
+                        {standard
+                            ? LOAN_TYPE_LABELS.STANDARD
+                            : LOAN_TYPE_LABELS.PAY_LATER}
                     </p>
                 </div>
                 <Switch
@@ -110,13 +152,16 @@ export function LoanCard({ loan, onEdit, onDelete }: LoanCardProps) {
                         </p>
                     </div>
                     {active ? (
-                        <Badge>เปิดรับ</Badge>
+                        <Badge>เปิดใช้งาน</Badge>
                     ) : (
                         <Badge variant="secondary">ปิดใช้งาน</Badge>
                     )}
                 </div>
 
-                <DetailGrid items={details} className="gap-y-3 p-3" />
+                <DetailGrid
+                    items={details}
+                    className="grid-cols-1 gap-y-3 p-3 sm:grid-cols-2"
+                />
 
                 <div className="grid gap-1.5">
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
