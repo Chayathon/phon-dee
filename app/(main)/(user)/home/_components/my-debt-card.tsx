@@ -19,10 +19,15 @@ export function MyDebtCard({ debt }: { debt: MyDebtItem }) {
             className={cn(status === "overdue" && "ring-destructive/40")}
         >
             <div className="flex items-center gap-3">
-                <LoanAvatar name={debt.loanName} imageUrl={debt.loanImageUrl} />
+                <LoanAvatar
+                    name={debt.product?.name ?? debt.loanName}
+                    imageUrl={debt.product?.imageUrl ?? debt.loanImageUrl}
+                />
                 <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">
-                        ยอดกู้ {baht(debt.amount)}
+                        {debt.product
+                            ? debt.product.name
+                            : `ยอดกู้ ${baht(debt.amount)}`}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                         {debt.loanName} · {FREQUENCY_LABELS[debt.frequency]}

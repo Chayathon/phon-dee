@@ -16,6 +16,7 @@ type DebtSummaryProps = {
 type DueRow = {
     key: string;
     loanName: string;
+    productName: string | null;
     loanAmount: number;
     no: number;
     amount: number;
@@ -44,6 +45,7 @@ function dueRows(debts: MyDebtItem[]) {
             .map((s) => ({
                 key: `${d.id}-${s.no}`,
                 loanName: d.loanName,
+                productName: d.product?.name ?? null,
                 loanAmount: d.amount,
                 no: s.no,
                 amount: s.amount,
@@ -87,7 +89,7 @@ function DueList({ rows }: { rows: DueRow[] }) {
                     <DateTile iso={r.dueDate} days={r.days} />
                     <div className="grid min-w-0 flex-1 gap-0.5">
                         <span className="truncate font-medium">
-                            ยอดกู้ {baht(r.loanAmount)}
+                            {r.productName ?? `ยอดกู้ ${baht(r.loanAmount)}`}
                         </span>
                         <span className="truncate text-xs text-muted-foreground">
                             {r.loanName} · งวดที่ {r.no}
@@ -171,7 +173,7 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
             {rows.length > 0 ? (
                 <div className="grid content-start gap-4">
                     <Card className="gap-0 rounded-3xl p-0">
-                        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
+                        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
                             <h2 className="text-base font-semibold">
                                 {month
                                     ? `ต้องชำระ ${thaiMonth(`${month}-01`)}`
@@ -213,7 +215,7 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
                         <DueList rows={rows} />
 
                         <CardFooter className="mt-auto items-baseline justify-between gap-3 rounded-b-3xl px-5 py-4">
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-sm text-muted-foreground font-medium">
                                 ยอดรวมที่ต้องชำระ
                             </span>
                             <span className="text-2xl font-bold tabular-nums">
@@ -224,7 +226,7 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
 
                     {nextMonth && nextRows.length > 0 && (
                         <Card className="gap-0 rounded-3xl p-0">
-                            <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
+                            <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
                                 <h2 className="text-base font-semibold">
                                     เดือนถัดไป · {thaiMonth(`${nextMonth}-01`)}
                                 </h2>
@@ -236,7 +238,7 @@ export function DebtSummary({ userName, debts }: DebtSummaryProps) {
                             <DueList rows={nextRows} />
 
                             <CardFooter className="items-baseline justify-between gap-3 rounded-b-3xl px-5 py-4">
-                                <span className="text-sm text-muted-foreground">
+                                <span className="text-sm text-muted-foreground font-medium">
                                     ยอดรวมเดือนถัดไป
                                 </span>
                                 <span className="text-xl font-bold tabular-nums">

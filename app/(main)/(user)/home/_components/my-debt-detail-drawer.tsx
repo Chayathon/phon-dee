@@ -16,6 +16,7 @@ import { type DetailItem, DetailGrid } from "@/components/detail-grid";
 import { InstallmentTimeline } from "@/components/debt/installment-timeline";
 import { DebtStatusBadge, debtStatus } from "@/components/debt/status-badge";
 import { LoanAvatar } from "@/components/loan-avatar";
+import { ProductInfo } from "@/components/debt/product-info";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import {
@@ -100,13 +101,15 @@ export function MyDebtDetailDrawer({
             <DrawerContent className="data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-2rem)] sm:mx-auto sm:max-w-lg">
                 <DrawerHeader className="flex-row items-center gap-3 md:gap-3 group-data-[swipe-axis=y]/drawer-popup:text-left">
                     <LoanAvatar
-                        name={debt.loanName}
-                        imageUrl={debt.loanImageUrl}
+                        name={debt.product?.name ?? debt.loanName}
+                        imageUrl={debt.product?.imageUrl ?? debt.loanImageUrl}
                         className="size-11"
                     />
                     <div className="min-w-0 flex-1">
                         <DrawerTitle className="truncate text-lg font-semibold">
-                            ยอดกู้ {baht(debt.amount)}
+                            {debt.product
+                                ? debt.product.name
+                                : `ยอดกู้ ${baht(debt.amount)}`}
                         </DrawerTitle>
                         <DrawerDescription className="truncate">
                             {debt.loanName} · {FREQUENCY_LABELS[debt.frequency]}
@@ -119,7 +122,11 @@ export function MyDebtDetailDrawer({
                     <BalanceHero
                         label="คงเหลือ"
                         amount={debt.remaining}
-                        caption={`จากยอดกู้ ${baht(debt.amount)}`}
+                        caption={
+                            debt.product
+                                ? `ราคาสินค้า ${baht(debt.amount)}`
+                                : `จากยอดกู้ ${baht(debt.amount)}`
+                        }
                         progress={{
                             value: percent(debt.paidCount, debt.installments),
                             label: `ชำระแล้ว ${debt.paidCount}/${debt.installments} งวด`,
@@ -139,6 +146,10 @@ export function MyDebtDetailDrawer({
                                 กรุณาชำระโดยเร็ว
                             </AlertDescription>
                         </Alert>
+                    )}
+
+                    {debt.product && (
+                        <ProductInfo {...debt.product} price={debt.amount} />
                     )}
 
                     <DetailGrid items={details} />
