@@ -1,0 +1,327 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { ArrowLeft, Check } from "lucide-react";
+import { createDebtor, updateDebtor } from "@/app/actions/debtors/debtor";
+import { parsePayLaterForm } from "@/app/actions/debtors/debtor.parsers";
+import type {
+    DebtorItem,
+    PayLaterFields,
+    UserOption,
+} from "@/app/actions/debtors/debtor.types";
+import type { LoanItem } from "@/app/actions/loans/loan.types";
+import { today } from "@/lib/date";
+import { baht } from "@/lib/format";
+import { roundMoney } from "@/lib/interest";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Input } from "@/components/ui/input";
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DateField } from "./date-field";
+import { SelectedLoan } from "./loan-summary";
+
+export function PayLaterDetailsStep({
+    debtor,
+    user,
+    loan,
+    onBack,
+    onDone,
+}: {
+    debtor?: DebtorItem;
+    user: UserOption;
+    loan: LoanItem;
+    onBack?: () => void;
+    onDone: () => void;
+}) {
+    const product = debtor?.product;
+    const [price, setPrice] = useState(debtor ? String(debtor.amount) : "");
+    const [installments, setInstallments] = useState<number | undefined>(
+        debtor?.installments,
+    );
+    const [installmentAmount, setInstallmentAmount] = useState(
+        debtor ? String(debtor.payment) : "",
+    );
+    const [purchaseDate, setPurchaseDate] = useState(
+        product?.purchaseDate || today(),
+    );
+    const [firstDueDate, setFirstDueDate] = useState(
+        debtor?.firstDueDate ?? "",
+    );
+    const [preview, setPreview] = useState<string | null>(
+        product?.imageUrl ?? null,
+    );
+    const [errors, setErrors] = useState<
+        Partial<Record<keyof PayLaterFields, string[]>>
+    >({});
+    const [pending, startTransition] = useTransition();
+
+    // Free the blob URL of a picked file when it's replaced or the form unmounts.
+    useEffect(() => {
+        if (!preview?.startsWith("blob:")) return;
+        return () => URL.revokeObjectURL(preview);
+    }, [preview]);
+
+    const available = loan.availableAmount + (debtor?.amount ?? 0);
+    const maxAmount = Math.min(loan.maxAmount, available);
+
+    const priceValue = Number(price);
+    const perInstallment = Number(installmentAmount);
+    const minPerInstallment =
+        priceValue > 0 && installments
+            ? Math.ceil((priceValue / installments) * 100) / 100
+            : null;
+    const total =
+        perInstallment > 0 && installments
+            ? roundMoney(perInstallment * installments)
+            : null;
+    const markup =
+        total !== null && priceValue > 0
+            ? roundMoney(total - priceValue)
+            : null;
+
+    function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        const formData = new FormData(e.currentTarget);
+        formData.set("userId", user.id);
+        formData.set("loanId", loan.id);
+        formData.set("installments", String(installments ?? ""));
+        formData.set("purchaseDate", purchaseDate);
+        formData.set("firstDueDate", firstDueDate);
+
+        const parsed = parsePayLaterForm(formData, { ...loan, maxAmount });
+        if (!parsed.ok) {
+            setErrors(parsed.fieldErrors);
+            return;
+        }
+        setErrors({});
+
+        startTransition(async () => {
+            const res = debtor
+                ? await updateDebtor(debtor.id, formData)
+                : await createDebtor(formData);
+            if (res.ok) {
+                toast.add({
+                    title: debtor ? "แก้ไขลูกหนี้สำเร็จ" : "เพิ่มลูกหนี้สำเร็จ",
+                    description: `${user.name ?? ""} · ${parsed.data.productName}`,
+                    type: "success",
+                });
+                onDone();
+            } else
+                toast.add({
+                    title: "ไม่สามารถบันทึกข้อมูลลูกหนี้ได้",
+                    description: res.error,
+                    type: "error",
+                });
+        });
+    }
+
+    return (
+        <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4"
+        >
+            {onBack && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="self-start"
+                    onClick={onBack}
+                >
+                    <ArrowLeft /> ย้อนกลับ
+                </Button>
+            )}
+
+            <SelectedLoan loan={loan} available={available} />
+
+            <div className="grid gap-2">
+                <Label htmlFor="product-name">ชื่อสินค้า</Label>
+                <Input
+                    id="product-name"
+                    name="productName"
+                    placeholder="iPhone 17 Pro 256GB"
+                    defaultValue={product?.name}
+                    aria-invalid={!!errors.productName}
+                />
+                <FieldError errors={errors.productName} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="product-price">
+                    ราคาสินค้า (ไม่เกิน {baht(maxAmount)})
+                </Label>
+                <InputGroup>
+                    <InputGroupInput
+                        id="product-price"
+                        name="amount"
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min={0}
+                        max={maxAmount}
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        aria-invalid={!!errors.amount}
+                    />
+                    <InputGroupAddon>฿</InputGroupAddon>
+                </InputGroup>
+                <FieldError errors={errors.amount} />
+                {available < loan.maxAmount && (
+                    <p className="text-xs text-muted-foreground">
+                        สินเชื่อนี้เบิกได้คงเหลือ {baht(available)}
+                    </p>
+                )}
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="product-url">
+                    ลิงก์สินค้า{" "}
+                    <span className="font-normal text-muted-foreground">
+                        (ไม่บังคับ)
+                    </span>
+                </Label>
+                <Input
+                    id="product-url"
+                    name="productUrl"
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://"
+                    defaultValue={product?.url ?? undefined}
+                    aria-invalid={!!errors.productUrl}
+                />
+                <FieldError errors={errors.productUrl} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="product-image">
+                    รูปสินค้า{" "}
+                    <span className="font-normal text-muted-foreground">
+                        (ไม่บังคับ)
+                    </span>
+                </Label>
+                {preview && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={preview}
+                        alt="ตัวอย่างรูปสินค้า"
+                        className="mx-auto my-2 aspect-square size-40 rounded-2xl object-cover drop-shadow-xl lg:ml-2"
+                    />
+                )}
+                <Input
+                    id="product-image"
+                    name="image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-invalid={!!errors.image}
+                    onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) setPreview(URL.createObjectURL(file));
+                    }}
+                />
+                <FieldError errors={errors.image} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label id="pay-later-installments-label">จำนวนงวด</Label>
+                <ToggleGroup
+                    aria-labelledby="pay-later-installments-label"
+                    variant="outline"
+                    className="w-full flex-wrap"
+                    value={installments ? [String(installments)] : []}
+                    onValueChange={(v) =>
+                        setInstallments(v[0] ? Number(v[0]) : undefined)
+                    }
+                >
+                    {loan.installments.map((n) => (
+                        <ToggleGroupItem key={n} value={String(n)}>
+                            {n}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+                <FieldError errors={errors.installments} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="installment-amount">ยอดผ่อนต่องวด</Label>
+                <InputGroup>
+                    <InputGroupInput
+                        id="installment-amount"
+                        name="installmentAmount"
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min={0}
+                        value={installmentAmount}
+                        onChange={(e) => setInstallmentAmount(e.target.value)}
+                        aria-invalid={!!errors.installmentAmount}
+                    />
+                    <InputGroupAddon>฿</InputGroupAddon>
+                </InputGroup>
+                <FieldError errors={errors.installmentAmount} />
+                {minPerInstallment !== null && (
+                    <p className="text-xs text-muted-foreground">
+                        ขั้นต่ำ {baht(minPerInstallment)} ต่องวด
+                        เพื่อให้ครอบคลุมราคาสินค้า
+                    </p>
+                )}
+            </div>
+
+            <DateField
+                id="pay-later-purchase-date"
+                label="วันที่ซื้อสินค้า"
+                value={purchaseDate}
+                onChange={setPurchaseDate}
+                errors={errors.purchaseDate}
+            />
+
+            <DateField
+                id="pay-later-first-due"
+                label="วันที่ชำระงวดแรก"
+                value={firstDueDate}
+                onChange={setFirstDueDate}
+                errors={errors.firstDueDate}
+            />
+
+            {total !== null && (
+                <div className="grid gap-1 rounded-2xl bg-muted p-3 text-sm">
+                    <div className="flex justify-between">
+                        <span>ชำระต่องวด</span>
+                        <strong>{baht(roundMoney(perInstallment))}</strong>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                        <span>ยอดชำระรวม</span>
+                        <span>{baht(total)}</span>
+                    </div>
+                    {markup !== null && (
+                        <div className="flex justify-between text-muted-foreground">
+                            <span>ส่วนต่างจากราคาสินค้า</span>
+                            <span>
+                                {markup < 0 ? "−" : "+"}
+                                {baht(Math.abs(markup))}
+                            </span>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <Button type="submit" size="lg" disabled={pending}>
+                {pending ? (
+                    <Spinner data-icon="inline-start" />
+                ) : (
+                    <Check data-icon="inline-start" />
+                )}
+                {pending ? "กำลังบันทึก…" : "บันทึก"}
+            </Button>
+        </form>
+    );
+}
