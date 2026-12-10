@@ -49,6 +49,14 @@ export function roundUpToTen(n: number): number {
     return Math.ceil(roundMoney(n) / 10) * 10;
 }
 
+/**
+ * Whether a schedule was built with `roundUp`, read off its regular payment.
+ * `roundUp` isn't stored, so the edit form and the server both infer it this way.
+ */
+export function isRoundedPayment(payment: number): boolean {
+    return payment % 10 === 0;
+}
+
 /** Interest rate per period, as a fraction (15% p.a. monthly → 0.0125). */
 export function periodicRate(annualRate: number, frequency: Frequency): number {
     return annualRate / 100 / PERIODS_PER_YEAR[frequency];

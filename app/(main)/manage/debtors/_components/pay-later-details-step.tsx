@@ -12,7 +12,12 @@ import type {
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { today } from "@/lib/date";
 import { baht } from "@/lib/format";
-import { calculateInstallment, oddDays, roundMoney } from "@/lib/interest";
+import {
+    calculateInstallment,
+    isRoundedPayment,
+    oddDays,
+    roundMoney,
+} from "@/lib/interest";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -48,7 +53,7 @@ export function PayLaterDetailsStep({
         debtor?.installments,
     );
     const [roundUp, setRoundUp] = useState(
-        debtor ? debtor.payment % 10 === 0 : true,
+        debtor ? isRoundedPayment(debtor.payment) : true,
     );
     const [purchaseDate, setPurchaseDate] = useState(
         product?.purchaseDate || today(),

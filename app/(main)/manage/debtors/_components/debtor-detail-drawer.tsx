@@ -7,6 +7,7 @@ import {
     CalendarPlus,
     CircleAlert,
     HandCoins,
+    Pencil,
     PiggyBank,
     Repeat,
     Wallet,
@@ -34,6 +35,7 @@ import { FREQUENCY_LABELS } from "@/lib/constants/loan";
 import { thaiDate } from "@/lib/date";
 import { baht, percent } from "@/lib/format";
 import { DebtorPayDialog } from "./debtor-pay-dialog";
+import { InstallmentAmountDialog } from "./installment-amount-dialog";
 
 type DebtorDetailDrawerProps = {
     open: boolean;
@@ -47,6 +49,7 @@ export function DebtorDetailDrawer({
     debtor,
 }: DebtorDetailDrawerProps) {
     const [paying, setPaying] = useState<DebtorInstallment | null>(null);
+    const [editing, setEditing] = useState<DebtorInstallment | null>(null);
 
     if (!debtor) return null;
 
@@ -112,13 +115,19 @@ export function DebtorDetailDrawer({
                                 : `จากยอดกู้ ${baht(debtor.amount)}`
                         }
                         progress={{
-                            value: percent(debtor.paidCount, debtor.installments),
+                            value: percent(
+                                debtor.paidCount,
+                                debtor.installments,
+                            ),
                             label: `ชำระแล้ว ${debtor.paidCount}/${debtor.installments} งวด`,
                         }}
                     />
 
                     {overdueRows.length > 0 && (
-                        <Alert variant="danger" className="rounded-xl px-3.5 py-3">
+                        <Alert
+                            variant="danger"
+                            className="rounded-xl px-3.5 py-3"
+                        >
                             <CircleAlert />
                             <AlertTitle className="font-semibold">
                                 ค้างชำระ {overdueRows.length} งวด ·{" "}
@@ -147,15 +156,28 @@ export function DebtorDetailDrawer({
                         renderDetail={(s) => ` · เงินต้น ${baht(s.principal)}`}
                         renderAction={(s) =>
                             !s.paid && (
-                                <Button
-                                    size="sm"
-                                    variant={s.no === nextNo ? "default" : "outline"}
-                                    className="justify-self-end"
-                                    onClick={() => setPaying(s)}
-                                >
-                                    <HandCoins data-icon="inline-start" />
-                                    รับชำระ
-                                </Button>
+                                <div className="flex justify-end gap-2">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setEditing(s)}
+                                    >
+                                        <Pencil data-icon="inline-start" />
+                                        แก้ไขยอด
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant={
+                                            s.no === nextNo
+                                                ? "default"
+                                                : "secondary"
+                                        }
+                                        onClick={() => setPaying(s)}
+                                    >
+                                        <HandCoins data-icon="inline-start" />
+                                        รับชำระ
+                                    </Button>
+                                </div>
                             )
                         }
                     />
@@ -165,6 +187,10 @@ export function DebtorDetailDrawer({
                     debtor={debtor}
                     installment={paying}
                     onClose={() => setPaying(null)}
+                />
+                <InstallmentAmountDialog
+                    installment={editing}
+                    onClose={() => setEditing(null)}
                 />
             </DrawerContent>
         </Drawer>

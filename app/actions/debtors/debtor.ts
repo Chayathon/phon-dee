@@ -13,6 +13,7 @@ import {
 import { addPeriods, toDate, toIso, today } from "@/lib/date";
 import {
     calculateInstallment,
+    isRoundedPayment,
     oddDays,
     principalSchedule,
 } from "@/lib/interest";
@@ -46,7 +47,7 @@ import {
     removeProductImage,
     uploadProductImage,
 } from "@/app/(main)/manage/debtors/lib/product-image";
-import type { Loan } from "@/app/generated/prisma/client";
+import type { Debt, Loan, Prisma } from "@/app/generated/prisma/client";
 
 const PATH = "/manage/debtors";
 
@@ -137,6 +138,31 @@ function payLaterDebtData(fields: Omit<PayLaterFields, "image">) {
     };
 }
 
+/**
+ * Whether the submitted form changes anything `buildPayLaterSchedule` reads.
+ * `roundUp` isn't stored, so it is compared against the value the edit form
+ * pre-fills (inferred from the last installment): untouched, it matches.
+ */
+function scheduleTermsChanged(
+    debt: Debt,
+    rows: { amount: Prisma.Decimal; dueDate: Date }[],
+    fields: Omit<PayLaterFields, "image">,
+): boolean {
+    const first = rows.at(0);
+    const last = rows.at(-1);
+    if (!first || !last) return true;
+
+    return (
+        Number(debt.amount) !== fields.amount ||
+        debt.installments !== fields.installments ||
+        rows.length !== fields.installments ||
+        (debt.interestStartDate ? toIso(debt.interestStartDate) : null) !==
+            fields.purchaseDate ||
+        toIso(first.dueDate) !== fields.firstDueDate ||
+        isRoundedPayment(Number(last.amount)) !== fields.roundUp
+    );
+}
+
 async function createPayLaterDebtor(
     userId: string,
     loan: Loan,
@@ -193,11 +219,6 @@ async function updatePayLaterDebtor(
             if (paidCount > 0)
                 throw new ActionError("ไม่สามารถแก้ไขได้ เนื่องจากมีการชำระงวดแล้ว");
 
-            await adjustLoanBalance(
-                tx,
-                debt.loanId,
-                Number(debt.amount) - fields.amount,
-            );
             await tx.debt.update({
                 where: { id },
                 data: {
@@ -205,6 +226,22 @@ async function updatePayLaterDebtor(
                     productImageUrl: uploaded ?? debt.productImageUrl,
                 },
             });
+
+            // Product name, link or image alone leave the schedule as is, so
+            // installment amounts edited by hand survive.
+            const rows = await tx.installment.findMany({
+                where: { debtId: id },
+                orderBy: { dueDate: "asc" },
+                select: { amount: true, dueDate: true },
+            });
+            if (!scheduleTermsChanged(debt, rows, fields))
+                return debt.productImageUrl;
+
+            await adjustLoanBalance(
+                tx,
+                debt.loanId,
+                Number(debt.amount) - fields.amount,
+            );
             await tx.installment.deleteMany({ where: { debtId: id } });
             await tx.installment.createMany({
                 data: buildPayLaterSchedule(id, loan, fields),
@@ -508,6 +545,57 @@ export async function payInstallment(
                     where: { id: target.debtId },
                     data: { status: "PAID" },
                 });
+        });
+
+        revalidate();
+        return { ok: true };
+    } catch (e) {
+        return fail(e);
+    }
+}
+
+/** Largest value a Decimal(12,2) column holds. */
+const MAX_AMOUNT = 9_999_999_999.99;
+
+/**
+ * Changes what an unpaid installment asks for. Only `amount` moves: the
+ * principal it returns to the loan on payment stays as scheduled.
+ */
+export async function updateInstallmentAmount(
+    installmentId: string,
+    amount: number,
+): Promise<ActionResult> {
+    if (!(await isAdmin())) return FORBIDDEN;
+
+    if (
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        amount > MAX_AMOUNT ||
+        // Tolerance, not equality: 1.15 * 100 is 114.99999999999999.
+        Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6
+    )
+        return {
+            ok: false,
+            error: "กรุณากรอกจำนวนเงินมากกว่า 0 และไม่เกินทศนิยม 2 ตำแหน่ง",
+        };
+
+    try {
+        await prisma.$transaction(async (tx) => {
+            const target = await tx.installment.findUnique({
+                where: { id: installmentId },
+                select: { debtId: true },
+            });
+            if (!target) throw new ActionError("ไม่พบงวดที่ต้องการแก้ไข");
+
+            // Same lock as payInstallment: a payment can't land mid-edit.
+            await lockRow(tx, "Debt", target.debtId);
+
+            const { count } = await tx.installment.updateMany({
+                where: { id: installmentId, paid: false },
+                data: { amount },
+            });
+            if (count === 0)
+                throw new ActionError("งวดนี้ชำระแล้ว ไม่สามารถแก้ไขได้");
         });
 
         revalidate();

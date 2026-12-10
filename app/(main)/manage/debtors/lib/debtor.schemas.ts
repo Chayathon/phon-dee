@@ -13,6 +13,7 @@ export function debtorSchema(loan: DebtorLoanTerms) {
         .object({
             amount: z.coerce
                 .number("กรุณากรอกจำนวนเงิน")
+                .multipleOf(0.01, "จำนวนเงินต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง")
                 .min(
                     loan.minAmount,
                     `จำนวนเงินต้องไม่ต่ำกว่า ${baht(loan.minAmount)}`,
@@ -54,6 +55,7 @@ export function payLaterSchema(
                 amount: z.coerce
                     .number("กรุณากรอกราคาสินค้า")
                     .positive("ราคาสินค้าต้องมากกว่า 0")
+                    .multipleOf(0.01, "ราคาสินค้าต้องมีทศนิยมไม่เกิน 2 ตำแหน่ง")
                     .max(
                         loan.maxAmount,
                         `ราคาสินค้าต้องไม่เกิน ${baht(loan.maxAmount)}`,
