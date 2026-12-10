@@ -429,7 +429,7 @@ export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
             where: { id: { in: unique }, status: "ACTIVE" },
             include: {
                 user: { select: { name: true } },
-                loan: { select: { name: true } },
+                loan: { select: { name: true, type: true } },
                 installmentItems: { orderBy: { dueDate: "asc" } },
             },
         });
@@ -452,7 +452,11 @@ export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
             };
             for (const r of dueInstallments(rows, todayIso)) {
                 group.items.push({
-                    loanName: debt.productName ?? debt.loan.name,
+                    loanName: debt.loan.name,
+                    productName:
+                        debt.loan.type === "PAY_LATER"
+                            ? debt.productName
+                            : null,
                     borrowed: Number(debt.amount),
                     installmentNo: r.no,
                     installmentCount: rows.length,

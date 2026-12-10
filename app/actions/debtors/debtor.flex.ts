@@ -3,12 +3,14 @@ import { baht } from "@/lib/format";
 import {
     flexMessage,
     type FlexBox,
+    type FlexComponent,
     type LineFlexMessage,
 } from "@/lib/line-flex";
 import type { DueStatus } from "@/app/actions/debtors/debtor.due";
 
 export type ReminderItem = {
-    loanName: string | null;
+    loanName: string;
+    productName: string | null;
     borrowed: number;
     installmentNo: number;
     installmentCount: number;
@@ -17,74 +19,127 @@ export type ReminderItem = {
     status: DueStatus | null;
 };
 
-const STATUS_STYLE: Record<DueStatus, { color: string; label: string }> = {
-    OVERDUE: { color: "#E5484D", label: "เลยกำหนดชำระ" },
-    TODAY: { color: "#F5A524", label: "ครบกำหนดวันนี้" },
+type Tone = {
+    color: string;
+    tint: string;
+    label: string;
 };
 
-const DEFAULT_COLOR = "#06C755";
+const TONES: Record<DueStatus | "UPCOMING", Tone> = {
+    OVERDUE: { color: "#D93036", tint: "#FDECEC", label: "เลยกำหนด" },
+    TODAY: { color: "#B86E00", tint: "#FFF4E0", label: "ครบกำหนดวันนี้" },
+    UPCOMING: { color: "#05A04A", tint: "#E7F8EE", label: "รอชำระ" },
+};
+
+const INK = "#111111";
+const MUTED = "#6B6B6B";
+const FAINT = "#9A9A9A";
+const SURFACE = "#F6F6F6";
+const PRIMARY = "#171717";
 
 const SEVERITY: DueStatus[] = ["OVERDUE", "TODAY"];
 
-const MAX_ROWS = 12;
+const MAX_ROWS = 10;
 
-function itemRow(item: ReminderItem): FlexBox {
-    const style = item.status ? STATUS_STYLE[item.status] : null;
+const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
+const liffUrl = liffId ? `https://liff.line.me/${liffId}` : null;
+
+const toneOf = (status: DueStatus | null) => TONES[status ?? "UPCOMING"];
+
+function pill(text: string, tone: Tone): FlexBox {
     return {
         type: "box",
         layout: "horizontal",
+        flex: 0,
+        backgroundColor: tone.tint,
+        cornerRadius: "999px",
+        paddingTop: "4px",
+        paddingBottom: "4px",
+        paddingStart: "10px",
+        paddingEnd: "10px",
+        contents: [
+            {
+                type: "text",
+                text,
+                size: "xxs",
+                weight: "bold",
+                color: tone.color,
+                flex: 0,
+            },
+        ],
+    };
+}
+
+function itemRow(item: ReminderItem): FlexBox {
+    const tone = toneOf(item.status);
+    return {
+        type: "box",
+        layout: "horizontal",
+        backgroundColor: SURFACE,
+        cornerRadius: "12px",
+        paddingAll: "12px",
         spacing: "md",
         contents: [
+            // Status stripe.
             {
                 type: "box",
                 layout: "vertical",
-                flex: 3,
+                width: "4px",
+                cornerRadius: "2px",
+                backgroundColor: tone.color,
+                contents: [],
+            },
+            {
+                type: "box",
+                layout: "vertical",
+                flex: 1,
                 spacing: "xs",
                 contents: [
-                    // Primary: amount withdrawn on the debt.
                     {
                         type: "text",
-                        text: `${baht(item.borrowed)}`,
-                        size: "md",
+                        text: item.productName ?? `${baht(item.borrowed)}`,
+                        size: "sm",
                         weight: "bold",
-                        color: "#111111",
+                        color: INK,
                         wrap: true,
-                    },
-                    // Loan and installment share one weight.
-                    {
-                        type: "text",
-                        text: `${item.loanName ?? "-"} · งวด ${item.installmentNo}/${item.installmentCount}`,
-                        size: "xs",
-                        color: "#555555",
-                        wrap: true,
+                        maxLines: 2,
                     },
                     {
                         type: "text",
-                        text: style
-                            ? `${thaiDate(item.dueIso)} · ${style.label}`
-                            : `${thaiDate(item.dueIso)}`,
-                        size: "xs",
-                        weight: "bold",
-                        color: style?.color ?? "#555555",
+                        text: [
+                            item.productName
+                                ? `ราคา ${baht(item.borrowed)}`
+                                : item.loanName,
+                            `งวด ${item.installmentNo}/${item.installmentCount}`,
+                        ].join(" · "),
+                        size: "xxs",
+                        color: MUTED,
                         wrap: true,
                     },
                 ],
             },
-            // Right: what this installment costs.
             {
                 type: "box",
                 layout: "vertical",
-                flex: 2,
+                flex: 0,
+                spacing: "xs",
                 justifyContent: "center",
                 contents: [
                     {
                         type: "text",
                         text: baht(item.amount),
-                        size: "lg",
+                        size: "md",
                         weight: "bold",
-                        color: "#111111",
+                        color: INK,
                         align: "end",
-                        wrap: true,
+                    },
+                    {
+                        type: "text",
+                        text: thaiDate(item.dueIso),
+                        size: "xxs",
+                        weight: item.status ? "bold" : "regular",
+                        color: item.status ? tone.color : MUTED,
+                        align: "end",
                     },
                 ],
             },
@@ -99,142 +154,174 @@ export function summaryMessage(input: {
 }): LineFlexMessage {
     const { items, total } = input;
     const worst = SEVERITY.find((s) => items.some((i) => i.status === s));
-    const color = worst ? STATUS_STYLE[worst].color : DEFAULT_COLOR;
+    const tone = toneOf(worst ?? null);
     const overdue = items.filter((i) => i.status === "OVERDUE").length;
     const dueToday = items.filter((i) => i.status === "TODAY").length;
     const shown = items.slice(0, MAX_ROWS);
     const hidden = items.length - shown.length;
+    const nextDue = worst ? null : items[0]?.dueIso;
+
+    const pills: FlexBox[] = [
+        overdue > 0 && pill(`เลยกำหนด ${overdue} งวด`, TONES.OVERDUE),
+        dueToday > 0 && pill(`ครบกำหนดวันนี้ ${dueToday} งวด`, TONES.TODAY),
+        overdue + dueToday === 0 && pill(TONES.UPCOMING.label, TONES.UPCOMING),
+    ].filter((p): p is FlexBox => Boolean(p));
 
     const note =
         worst === "OVERDUE"
-            ? "มีงวดที่เลยกำหนด กรุณาชำระโดยเร็วที่สุด"
+            ? "มีงวดที่เลยกำหนดแล้ว\nกรุณาชำระโดยเร็วที่สุด"
             : worst === "TODAY"
-              ? "มีงวดที่ครบกำหนด กรุณาชำระภายในวันนี้"
+              ? "มีงวดที่ครบกำหนดวันนี้\nกรุณาชำระภายในวันนี้"
               : "กรุณาชำระภายในวันที่ครบกำหนด";
+
+    const rows: FlexComponent[] = shown.map(itemRow);
+    if (hidden > 0) {
+        rows.push({
+            type: "text",
+            text: `และอีก ${hidden} รายการ`,
+            size: "xs",
+            color: FAINT,
+            align: "center",
+        });
+    }
 
     return flexMessage(
         // Alt text is used in notifications and when the message cannot be displayed.
-        `สรุปยอดค่างวด ${items.length} รายการ รวม ${baht(total)}`,
+        `แจ้งยอดชำระ ${baht(total)} (${items.length} รายการ)`,
         {
             type: "bubble",
+            size: "mega",
             header: {
                 type: "box",
                 layout: "vertical",
-                backgroundColor: color,
-                paddingAll: "16px",
+                paddingAll: "20px",
+                paddingBottom: "0px",
                 contents: [
-                    // Header: summary of the number of items and their status.
+                    // Greeting and title.
                     {
                         type: "text",
-                        text: "สรุปยอดค่างวดที่ต้องชำระ",
-                        wrap: true,
-                        color: "#FFFFFF",
-                        weight: "bold",
-                        size: "md",
-                    },
-                    // Subheader: number of items and their status.
-                    {
-                        type: "text",
-                        text: [
-                            `${items.length} รายการ`,
-                            overdue > 0 && `เลยกำหนด ${overdue} งวด`,
-                            dueToday > 0 && `ครบกำหนดวันนี้ ${dueToday} งวด`,
-                        ]
-                            .filter(Boolean)
-                            .join(" · "),
-                        wrap: true,
-                        color: "#FFFFFF",
+                        text: "แจ้งยอดชำระค่างวด",
                         size: "xs",
+                        weight: "bold",
+                        color: tone.color,
+                    },
+                    {
+                        type: "text",
+                        text: input.userName
+                            ? `คุณ ${input.userName}`
+                            : "สวัสดี",
+                        size: "sm",
+                        color: MUTED,
                         margin: "sm",
+                        wrap: true,
                     },
                 ],
             },
             body: {
                 type: "box",
                 layout: "vertical",
-                spacing: "md",
-                paddingAll: "16px",
+                paddingAll: "20px",
                 contents: [
-                    // Body: user information and the list of due installments.
+                    // Hero: what to pay, and by when.
                     {
                         type: "text",
-                        text: `คุณ ${input.userName ?? ""}`,
-                        size: "sm",
-                        color: "#555555",
-                        wrap: true,
-                    },
-                    // Total amount due.
-                    {
-                        type: "text",
-                        text: "ยอดชำระรวม",
+                        text: "ยอดที่ต้องชำระ",
                         size: "xs",
-                        color: "#8C8C8C",
-                        margin: "lg",
+                        color: FAINT,
                     },
                     {
                         type: "text",
                         text: baht(total),
-                        size: "xxl",
+                        size: "3xl",
                         weight: "bold",
-                        color: "#111111",
+                        color: INK,
+                        margin: "xs",
+                        adjustMode: "shrink-to-fit",
                     },
-                    { type: "separator", margin: "lg" },
-
-                    // List of due installments, with a maximum number of rows shown.
+                    ...(nextDue
+                        ? [
+                              {
+                                  type: "text",
+                                  text: `ครบกำหนด ${thaiDate(nextDue)}`,
+                                  size: "xs",
+                                  color: MUTED,
+                                  margin: "xs",
+                              } as const,
+                          ]
+                        : []),
+                    // Pills for status summary.
                     {
                         type: "box",
                         layout: "vertical",
-                        spacing: "md",
-                        margin: "lg",
-                        contents: [
-                            ...shown.map(itemRow),
-                            ...(hidden > 0
-                                ? [
-                                      {
-                                          type: "text",
-                                          text: `และอีก ${hidden} รายการ`,
-                                          size: "xs",
-                                          color: "#8C8C8C",
-                                      } as const,
-                                  ]
-                                : []),
-                        ],
+                        spacing: "sm",
+                        margin: "md",
+                        contents: pills.map((p) => ({
+                            type: "box",
+                            layout: "horizontal",
+                            contents: [p, { type: "filler" }],
+                        })),
                     },
-                    { type: "separator", margin: "lg" },
-
-                    // Footer: total amount and a note about the due installments.
-                    {
-                        type: "box",
-                        layout: "horizontal",
-                        margin: "lg",
-                        contents: [
-                            {
-                                type: "text",
-                                text: "รวมทั้งหมด",
-                                size: "lg",
-                                weight: "bold",
-                                color: "#111111",
-                            },
-                            {
-                                type: "text",
-                                text: baht(total),
-                                size: "lg",
-                                weight: "bold",
-                                color,
-                                align: "end",
-                            },
-                        ],
-                    },
-                    // Note: a message about the due installments, based on their status.
+                    { type: "separator", margin: "xl", color: "#EBEBEB" },
+                    // List of items.
                     {
                         type: "text",
-                        text: note,
-                        size: "sm",
-                        color,
+                        text: `รายการค่างวด (${items.length})`,
+                        size: "xs",
                         weight: "bold",
-                        wrap: true,
-                        margin: "lg",
+                        color: MUTED,
+                        margin: "xl",
                     },
+                    {
+                        type: "box",
+                        layout: "vertical",
+                        spacing: "sm",
+                        margin: "md",
+                        contents: rows,
+                    },
+                ],
+            },
+            footer: {
+                type: "box",
+                layout: "vertical",
+                paddingAll: "20px",
+                paddingTop: "0px",
+                contents: [
+                    {
+                        type: "box",
+                        layout: "vertical",
+                        backgroundColor: tone.tint,
+                        cornerRadius: "12px",
+                        paddingAll: "12px",
+                        contents: [
+                            // Note about the next due date.
+                            {
+                                type: "text",
+                                text: note,
+                                size: "xs",
+                                weight: "bold",
+                                color: tone.color,
+                                wrap: true,
+                                align: "center",
+                            },
+                        ],
+                    },
+                    // Button to view details in the app.
+                    ...(liffUrl
+                        ? [
+                              {
+                                  type: "button",
+                                  style: "primary",
+                                  color: PRIMARY,
+                                  height: "sm",
+                                  margin: "md",
+                                  action: {
+                                      type: "uri",
+                                      label: "ดูรายละเอียด",
+                                      uri: liffUrl,
+                                  },
+                              } as const,
+                          ]
+                        : []),
                 ],
             },
         },

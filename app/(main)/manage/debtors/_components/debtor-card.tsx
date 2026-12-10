@@ -103,7 +103,7 @@ export function DebtorCard({
                 ) : (
                     <Banknote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 )}
-                <p className="line-clamp-2 min-w-0 flex-1 break-words">
+                <p className="line-clamp-2 min-w-0 flex-1 wrap-break-word">
                     {debtor.product?.name ?? "ยอดกู้"}
                 </p>
                 <p className="shrink-0 font-semibold tabular-nums">
