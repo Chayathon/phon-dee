@@ -83,8 +83,8 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
                           imageUrl: d.productImageUrl
                               ? toFileUrl(d.productImageUrl)
                               : null,
-                          purchaseDate: d.purchaseDate
-                              ? toIso(d.purchaseDate)
+                          purchaseDate: d.interestStartDate
+                              ? toIso(d.interestStartDate)
                               : "",
                       }
                     : null,

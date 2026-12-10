@@ -40,7 +40,7 @@ export function parsePayLaterForm(
         productUrl: formData.get("productUrl"),
         image: formData.get("image"),
         installments: formData.get("installments"),
-        installmentAmount: formData.get("installmentAmount"),
+        roundUp: formData.get("roundUp"),
         purchaseDate: formData.get("purchaseDate"),
         firstDueDate: formData.get("firstDueDate"),
     });

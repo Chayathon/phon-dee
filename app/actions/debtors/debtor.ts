@@ -15,7 +15,6 @@ import {
     calculateInstallment,
     oddDays,
     principalSchedule,
-    roundMoney,
 } from "@/lib/interest";
 import {
     adjustLoanBalance,
@@ -96,19 +95,32 @@ function buildSchedule(debtId: string, loan: Loan, fields: DebtorFields) {
 }
 
 /**
- * Pay Later rows: the admin-set installment amount every period, with the
- * product price split evenly as principal (returned to the loan as it's paid).
+ * Pay Later rows: the same as `buildSchedule`, with the product price as
+ * principal and the purchase date as the interest start date, so the first
+ * installment carries the odd-days interest up to the first regular period.
  */
 function buildPayLaterSchedule(
     debtId: string,
     loan: Loan,
     fields: Omit<PayLaterFields, "image">,
 ) {
-    const payment = roundMoney(fields.installmentAmount);
+    const { payment, firstPayment } = calculateInstallment({
+        principal: fields.amount,
+        annualRate: loan.interestRate,
+        installments: fields.installments,
+        frequency: loan.frequency,
+        method: loan.interestMethod,
+        roundUp: fields.roundUp,
+        extraDays: oddDays(
+            fields.purchaseDate,
+            fields.firstDueDate,
+            loan.frequency,
+        ),
+    });
     const principals = principalSchedule(fields.amount, fields.installments);
     return principals.map((principal, i) => ({
         debtId,
-        amount: payment,
+        amount: i === 0 ? firstPayment : payment,
         principal,
         dueDate: toDate(addPeriods(fields.firstDueDate, i, loan.frequency)),
     }));
@@ -120,7 +132,8 @@ function payLaterDebtData(fields: Omit<PayLaterFields, "image">) {
         installments: fields.installments,
         productName: fields.productName,
         productUrl: fields.productUrl,
-        purchaseDate: toDate(fields.purchaseDate),
+        // The purchase date is the interest start date.
+        interestStartDate: toDate(fields.purchaseDate),
     };
 }
 

@@ -91,8 +91,8 @@ export async function listDebtors(): Promise<DebtorItem[]> {
                           imageUrl: d.productImageUrl
                               ? toFileUrl(d.productImageUrl)
                               : null,
-                          purchaseDate: d.purchaseDate
-                              ? toIso(d.purchaseDate)
+                          purchaseDate: d.interestStartDate
+                              ? toIso(d.interestStartDate)
                               : "",
                       }
                     : null,

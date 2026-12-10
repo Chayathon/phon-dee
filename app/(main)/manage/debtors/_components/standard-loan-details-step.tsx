@@ -190,7 +190,7 @@ export function StandardLoanDetailsStep({
 
             <DateField
                 id="debtor-interest-start"
-                label="วันที่เริ่มคิดดอกเบี้ย"
+                label="วันที่เบิกสินเชื่อ"
                 value={interestStartDate}
                 onChange={setInterestStartDate}
                 errors={errors.interestStartDate}

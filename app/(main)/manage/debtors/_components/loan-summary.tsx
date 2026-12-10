@@ -19,11 +19,11 @@ export function LoanSummary({
     exhausted?: boolean;
 }) {
     const payLater = loan.type === "PAY_LATER";
-    const terms = payLater
-        ? `ไม่เกิน ${baht(loan.maxAmount)} ต่อรายการ`
-        : `${loan.interestRate}% ต่อปี · ${INTEREST_METHOD_SHORT[loan.interestMethod]}`;
+    const terms = `${loan.interestRate}% ต่อปี · ${INTEREST_METHOD_SHORT[loan.interestMethod]}`;
     const limits = [
-        !payLater && `${baht(loan.minAmount)} – ${baht(loan.maxAmount)}`,
+        payLater
+            ? `ไม่เกิน ${baht(loan.maxAmount)} ต่อรายการ`
+            : `${baht(loan.minAmount)} – ${baht(loan.maxAmount)}`,
         FREQUENCY_LABELS[loan.frequency],
         `${loan.installments.join(", ")} งวด`,
     ]

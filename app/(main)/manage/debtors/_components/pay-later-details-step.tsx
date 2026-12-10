@@ -12,7 +12,7 @@ import type {
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { today } from "@/lib/date";
 import { baht } from "@/lib/format";
-import { roundMoney } from "@/lib/interest";
+import { calculateInstallment, oddDays, roundMoney } from "@/lib/interest";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DateField } from "./date-field";
@@ -46,8 +47,8 @@ export function PayLaterDetailsStep({
     const [installments, setInstallments] = useState<number | undefined>(
         debtor?.installments,
     );
-    const [installmentAmount, setInstallmentAmount] = useState(
-        debtor ? String(debtor.payment) : "",
+    const [roundUp, setRoundUp] = useState(
+        debtor ? debtor.payment % 10 === 0 : true,
     );
     const [purchaseDate, setPurchaseDate] = useState(
         product?.purchaseDate || today(),
@@ -73,19 +74,27 @@ export function PayLaterDetailsStep({
     const maxAmount = Math.min(loan.maxAmount, available);
 
     const priceValue = Number(price);
-    const perInstallment = Number(installmentAmount);
-    const minPerInstallment =
+    // Mirrors buildPayLaterSchedule on the server: interest starts on the
+    // purchase date.
+    const extraDays =
+        firstDueDate && purchaseDate < firstDueDate
+            ? oddDays(purchaseDate, firstDueDate, loan.frequency)
+            : 0;
+    const quote =
         priceValue > 0 && installments
-            ? Math.ceil((priceValue / installments) * 100) / 100
+            ? calculateInstallment({
+                  principal: priceValue,
+                  annualRate: loan.interestRate,
+                  installments,
+                  frequency: loan.frequency,
+                  method: loan.interestMethod,
+                  roundUp,
+                  extraDays,
+              })
             : null;
-    const total =
-        perInstallment > 0 && installments
-            ? roundMoney(perInstallment * installments)
-            : null;
-    const markup =
-        total !== null && priceValue > 0
-            ? roundMoney(total - priceValue)
-            : null;
+    const firstDiff = quote
+        ? roundMoney(quote.firstPayment - quote.payment)
+        : 0;
 
     function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -96,6 +105,7 @@ export function PayLaterDetailsStep({
         formData.set("installments", String(installments ?? ""));
         formData.set("purchaseDate", purchaseDate);
         formData.set("firstDueDate", firstDueDate);
+        formData.set("roundUp", String(roundUp));
 
         const parsed = parsePayLaterForm(formData, { ...loan, maxAmount });
         if (!parsed.ok) {
@@ -251,31 +261,6 @@ export function PayLaterDetailsStep({
                 <FieldError errors={errors.installments} />
             </div>
 
-            <div className="grid gap-2">
-                <Label htmlFor="installment-amount">ยอดผ่อนต่องวด</Label>
-                <InputGroup>
-                    <InputGroupInput
-                        id="installment-amount"
-                        name="installmentAmount"
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        min={0}
-                        value={installmentAmount}
-                        onChange={(e) => setInstallmentAmount(e.target.value)}
-                        aria-invalid={!!errors.installmentAmount}
-                    />
-                    <InputGroupAddon>฿</InputGroupAddon>
-                </InputGroup>
-                <FieldError errors={errors.installmentAmount} />
-                {minPerInstallment !== null && (
-                    <p className="text-xs text-muted-foreground">
-                        ขั้นต่ำ {baht(minPerInstallment)} ต่องวด
-                        เพื่อให้ครอบคลุมราคาสินค้า
-                    </p>
-                )}
-            </div>
-
             <DateField
                 id="pay-later-purchase-date"
                 label="วันที่ซื้อสินค้า"
@@ -292,25 +277,60 @@ export function PayLaterDetailsStep({
                 errors={errors.firstDueDate}
             />
 
-            {total !== null && (
+            <div className="flex items-center justify-between rounded-2xl border p-3">
+                <div className="grid gap-0.5">
+                    <Label htmlFor="pay-later-round">ปัดเศษขึ้นเป็น 10 บาท</Label>
+                    <span className="text-xs text-muted-foreground">
+                        ปัดยอดชำระแต่ละงวดขึ้นเป็นหลัก 10 บาท
+                    </span>
+                </div>
+                <Switch
+                    id="pay-later-round"
+                    checked={roundUp}
+                    onCheckedChange={setRoundUp}
+                />
+            </div>
+
+            {quote && (
                 <div className="grid gap-1 rounded-2xl bg-muted p-3 text-sm">
                     <div className="flex justify-between">
                         <span>ชำระต่องวด</span>
-                        <strong>{baht(roundMoney(perInstallment))}</strong>
+                        <strong>{baht(quote.payment)}</strong>
+                    </div>
+                    {quote.payment !== quote.rawPayment && (
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>ก่อนปัดเศษ</span>
+                            <span>{baht(quote.rawPayment)}</span>
+                        </div>
+                    )}
+                    {firstDiff !== 0 && (
+                        <>
+                            <div className="flex justify-between">
+                                <span>ชำระงวดแรก</span>
+                                <strong>{baht(quote.firstPayment)}</strong>
+                            </div>
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                                <span>
+                                    {firstDiff > 0
+                                        ? "ดอกเบี้ยเพิ่ม"
+                                        : "ดอกเบี้ยลด"}{" "}
+                                    ({Math.abs(extraDays)} วัน นับจากวันซื้อ)
+                                </span>
+                                <span>
+                                    {firstDiff > 0 ? "+" : "−"}
+                                    {baht(Math.abs(firstDiff))}
+                                </span>
+                            </div>
+                        </>
+                    )}
+                    <div className="flex justify-between text-muted-foreground">
+                        <span>ดอกเบี้ยรวม</span>
+                        <span>{baht(quote.totalInterest)}</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                         <span>ยอดชำระรวม</span>
-                        <span>{baht(total)}</span>
+                        <span>{baht(quote.totalPayment)}</span>
                     </div>
-                    {markup !== null && (
-                        <div className="flex justify-between text-muted-foreground">
-                            <span>ส่วนต่างจากราคาสินค้า</span>
-                            <span>
-                                {markup < 0 ? "−" : "+"}
-                                {baht(Math.abs(markup))}
-                            </span>
-                        </div>
-                    )}
                 </div>
             )}
 
