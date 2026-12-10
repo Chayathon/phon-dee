@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import type { DebtStatus } from "@/lib/constants/debt";
 import { daysUntil } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -75,23 +76,27 @@ export function InstallmentStatusBadge({
     );
 }
 
-export type DebtStatus = "active" | "today" | "overdue" | "done";
+export type DebtDisplayStatus = "active" | "today" | "overdue" | "done";
 
 /** The fields `debtStatus` needs — any debt shape (user or admin) that has these fits. */
 type DebtStatusInput = {
+    status: DebtStatus;
     overdueCount: number;
     nextDue: { dueDate: string } | null;
 };
 
-/** Whole-debt status: paid off → overdue → due today → still paying. */
-export function debtStatus(debt: DebtStatusInput): DebtStatus {
-    if (!debt.nextDue) return "done";
+/** Whole-debt status: paid off (stored `status`) → overdue → due today → still paying. */
+export function debtStatus(debt: DebtStatusInput): DebtDisplayStatus {
+    if (debt.status === "PAID") return "done";
     if (debt.overdueCount > 0) return "overdue";
-    if (daysUntil(debt.nextDue.dueDate) === 0) return "today";
+    if (debt.nextDue && daysUntil(debt.nextDue.dueDate) === 0) return "today";
     return "active";
 }
 
-const DEBT_STATUS: Record<DebtStatus, { tone: InstallmentTone; label: string }> = {
+const DEBT_STATUS: Record<
+    DebtDisplayStatus,
+    { tone: InstallmentTone; label: string }
+> = {
     active: { tone: "active", label: "กำลังผ่อน" },
     today: { tone: "soon", label: "ชำระวันนี้" },
     overdue: { tone: "overdue", label: "ค้างชำระ" },
@@ -99,7 +104,7 @@ const DEBT_STATUS: Record<DebtStatus, { tone: InstallmentTone; label: string }> 
 };
 
 /** Whole-debt status pill for the debt card / drawer header. */
-export function DebtStatusBadge({ status }: { status: DebtStatus }) {
+export function DebtStatusBadge({ status }: { status: DebtDisplayStatus }) {
     const { tone, label } = DEBT_STATUS[status];
     return <InstallmentStatusBadge tone={tone}>{label}</InstallmentStatusBadge>;
 }

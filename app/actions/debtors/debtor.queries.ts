@@ -54,6 +54,7 @@ export async function listDebtors(): Promise<DebtorItem[]> {
 
         return {
             id: d.id,
+            status: d.status,
             userId: d.userId,
             userName: d.user.name,
             userPicture: d.user.picture,

@@ -61,6 +61,7 @@ export async function listMyDebts(): Promise<MyDebtsResult> {
 
         return {
             id: d.id,
+            status: d.status,
             loanName: loan.name,
             loanImageUrl: loan.imageUrl ? toFileUrl(loan.imageUrl) : null,
             frequency: loan.frequency,

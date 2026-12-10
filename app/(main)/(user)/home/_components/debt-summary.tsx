@@ -142,7 +142,7 @@ function DateTile({ iso, days }: { iso: string; days: number }) {
 export function DebtSummary({ userName, debts }: DebtSummaryProps) {
     const remaining = debts.reduce((sum, d) => sum + d.remaining, 0);
     const paid = debts.reduce((sum, d) => sum + d.paidAmount, 0);
-    const active = debts.filter((d) => d.nextDue).length;
+    const active = debts.filter((d) => d.status === "ACTIVE").length;
     const { rows, month, nextRows, nextMonth, overdueCount, dueTodayCount } =
         dueRows(debts);
     const total = sumRows(rows);

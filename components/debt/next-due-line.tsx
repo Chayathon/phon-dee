@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import type { DebtStatus } from "@/components/debt/status-badge";
+import type { DebtDisplayStatus } from "@/components/debt/status-badge";
 import { thaiDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -8,11 +8,12 @@ export function NextDueLine({
     status,
     nextDue,
 }: {
-    status: DebtStatus;
+    status: DebtDisplayStatus;
     nextDue: { dueDate: string } | null;
 }) {
-    if (!nextDue)
+    if (status === "done")
         return <span className="text-muted-foreground">ผ่อนครบแล้ว</span>;
+    if (!nextDue) return null;
 
     return (
         <span

@@ -39,7 +39,7 @@ export function DebtorList({ debtors, users, loans }: DebtorListProps) {
     const [selecting, setSelecting] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-    const remindable = debtors.filter((d) => d.paidCount < d.installments);
+    const remindable = debtors.filter((d) => d.status === "ACTIVE");
     const selected = remindable.filter((d) => selectedIds.has(d.id));
     const summary = summarizeReminders(selected);
     const allSelected =

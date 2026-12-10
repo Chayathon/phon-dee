@@ -13,9 +13,7 @@ export async function listLoans(): Promise<LoanItem[]> {
         include: {
             _count: {
                 select: {
-                    debts: {
-                        where: { installmentItems: { some: { paid: false } } },
-                    },
+                    debts: { where: { status: "ACTIVE" } },
                 },
             },
         },

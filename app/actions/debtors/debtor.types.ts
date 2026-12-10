@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import type { payLaterSchema } from "@/app/(main)/manage/debtors/lib/debtor.schemas";
 import type { Frequency, LoanType } from "@/app/actions/loans/loan.types";
+import type { DebtStatus } from "@/lib/constants/debt";
 
 export type UserOption = {
     id: string;
@@ -21,6 +22,7 @@ export type DebtorInstallment = {
 
 export type DebtorItem = {
     id: string;
+    status: DebtStatus;
     userId: string;
     userName: string | null;
     userPicture: string | null;

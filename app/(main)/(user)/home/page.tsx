@@ -11,7 +11,7 @@ async function MyDebts() {
     // Debts still being paid first, overdue ones at the very top.
     const sorted = debts.toSorted(
         (a, b) =>
-            Number(!a.nextDue) - Number(!b.nextDue) ||
+            Number(a.status === "PAID") - Number(b.status === "PAID") ||
             b.overdueCount - a.overdueCount,
     );
 

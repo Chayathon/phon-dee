@@ -389,7 +389,7 @@ export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
 
     try {
         const debts = await prisma.debt.findMany({
-            where: { id: { in: unique } },
+            where: { id: { in: unique }, status: "ACTIVE" },
             include: {
                 user: { select: { name: true } },
                 loan: { select: { name: true } },
@@ -499,6 +499,15 @@ export async function payInstallment(
                 select: { principal: true, debt: { select: { loanId: true } } },
             });
             await returnToLoan(tx, debt.loanId, Number(principal));
+
+            const unpaid = await tx.installment.count({
+                where: { debtId: target.debtId, paid: false },
+            });
+            if (unpaid === 0)
+                await tx.debt.update({
+                    where: { id: target.debtId },
+                    data: { status: "PAID" },
+                });
         });
 
         revalidate();

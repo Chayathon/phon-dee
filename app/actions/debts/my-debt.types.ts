@@ -1,4 +1,5 @@
 import type { Frequency } from "@/app/actions/loans/loan.types";
+import type { DebtStatus } from "@/lib/constants/debt";
 
 export type DueState = "OVERDUE" | "TODAY" | "UPCOMING";
 
@@ -14,6 +15,7 @@ export type MyNextDue = MyInstallment & { state: DueState };
 
 export type MyDebtItem = {
     id: string;
+    status: DebtStatus;
     loanName: string;
     loanImageUrl: string | null;
     frequency: Frequency;
