@@ -5,7 +5,6 @@ import {
     Banknote,
     Calculator,
     ListOrdered,
-    ShoppingBag,
     Pencil,
     Percent,
     Trash2,
@@ -98,13 +97,13 @@ export function LoanCard({ loan, onEdit, onDelete }: LoanCardProps) {
                   icon: Banknote,
               },
               {
-                  label: "ยอดผ่อนต่องวด",
-                  value: "กำหนดตามสินค้า",
-                  icon: ShoppingBag,
+                  label: "วิธีคิดดอกเบี้ย",
+                  value: INTEREST_METHOD_LABELS[loan.interestMethod],
+                  icon: Calculator,
               },
               {
                   label: "ดอกเบี้ย",
-                  value: "รวมในยอดผ่อนแล้ว",
+                  value: `${loan.interestRate}% ต่อปี`,
                   icon: Percent,
               },
           ];

@@ -281,51 +281,47 @@ function LoanForm({ loan, onDone }: { loan?: LoanItem; onDone: () => void }) {
                     <FieldError errors={errors.frequency} />
                 </div>
 
-                {!payLater && (
-                    <div className="grid gap-2">
-                        <Label id="loan-interest-method-label">
-                            วิธีคิดดอกเบี้ย
-                        </Label>
-                        <ToggleGroup
-                            aria-labelledby="loan-interest-method-label"
-                            variant="outline"
-                            value={[interestMethod]}
-                            onValueChange={(v) =>
-                                v[0] &&
-                                setInterestMethod(v[0] as InterestMethod)
-                            }
-                        >
-                            {INTEREST_METHODS.map((m) => (
-                                <ToggleGroupItem key={m} value={m}>
-                                    {INTEREST_METHOD_LABELS[m]}
-                                </ToggleGroupItem>
-                            ))}
-                        </ToggleGroup>
-                        <FieldError errors={errors.interestMethod} />
-                    </div>
-                )}
+                <div className="grid gap-2">
+                    <Label id="loan-interest-method-label">
+                        วิธีคิดดอกเบี้ย
+                    </Label>
+                    <ToggleGroup
+                        aria-labelledby="loan-interest-method-label"
+                        variant="outline"
+                        value={[interestMethod]}
+                        onValueChange={(v) =>
+                            v[0] &&
+                            setInterestMethod(v[0] as InterestMethod)
+                        }
+                    >
+                        {INTEREST_METHODS.map((m) => (
+                            <ToggleGroupItem key={m} value={m}>
+                                {INTEREST_METHOD_LABELS[m]}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    <FieldError errors={errors.interestMethod} />
+                </div>
 
-                {!payLater && (
-                    <div className="grid gap-2">
-                        <Label htmlFor="loan-rate">อัตราดอกเบี้ย (ต่อปี)</Label>
-                        <InputGroup>
-                            <InputGroupInput
-                                id="loan-rate"
-                                name="interestRate"
-                                placeholder="15"
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                max={100}
-                                step="any"
-                                defaultValue={loan?.interestRate ?? 0}
-                                aria-invalid={!!errors.interestRate}
-                            />
-                            <InputGroupAddon>%</InputGroupAddon>
-                        </InputGroup>
-                        <FieldError errors={errors.interestRate} />
-                    </div>
-                )}
+                <div className="grid gap-2">
+                    <Label htmlFor="loan-rate">อัตราดอกเบี้ย (ต่อปี)</Label>
+                    <InputGroup>
+                        <InputGroupInput
+                            id="loan-rate"
+                            name="interestRate"
+                            placeholder="15"
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={100}
+                            step="any"
+                            defaultValue={loan?.interestRate ?? 0}
+                            aria-invalid={!!errors.interestRate}
+                        />
+                        <InputGroupAddon>%</InputGroupAddon>
+                    </InputGroup>
+                    <FieldError errors={errors.interestRate} />
+                </div>
 
                 <div className="grid gap-2">
                     <Label id="loan-installments-label">จำนวนงวดที่ให้บริการ</Label>
