@@ -35,7 +35,7 @@ export type DebtorItem = {
     payment: number;
     paidCount: number;
     firstDueDate: string;
-    interestStartDate: string;
+    disbursementDate: string;
     overdueCount: number;
     nextDue: { dueDate: string } | null;
     paidAmount: number;
@@ -56,7 +56,7 @@ export type DebtorFields = {
     amount: number;
     installments: number;
     firstDueDate: string;
-    interestStartDate: string;
+    disbursementDate: string;
     roundUp: boolean;
 };
 

@@ -67,7 +67,7 @@ export async function listDebtors(): Promise<DebtorItem[]> {
             payment: schedule.at(-1)?.amount ?? 0,
             paidCount: schedule.length - unpaid.length,
             firstDueDate: schedule[0]?.dueDate ?? "",
-            interestStartDate: d.interestStartDate
+            disbursementDate: d.interestStartDate
                 ? toIso(d.interestStartDate)
                 : schedule[0]
                   ? defaultInterestStartDate(

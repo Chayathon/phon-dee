@@ -30,15 +30,15 @@ export function debtorSchema(loan: DebtorLoanTerms) {
                     "จำนวนงวดไม่ถูกต้อง",
                 ),
             firstDueDate: z.iso.date("กรุณาเลือกวันที่ชำระงวดแรก"),
-            interestStartDate: z.iso.date("กรุณาเลือกวันที่เบิกสินเชื่อ"),
+            disbursementDate: z.iso.date("กรุณาเลือกวันที่เบิกสินเชื่อ"),
             roundUp: z
                 .string()
                 .nullish()
                 .transform((v) => v === "true"),
         })
-        .refine((v) => v.interestStartDate < v.firstDueDate, {
+        .refine((v) => v.disbursementDate < v.firstDueDate, {
             message: "วันที่เบิกสินเชื่อต้องอยู่ก่อนวันที่ชำระงวดแรก",
-            path: ["interestStartDate"],
+            path: ["disbursementDate"],
         });
 }
 

@@ -48,8 +48,8 @@ export function StandardLoanDetailsStep({
     const [firstDueDate, setFirstDueDate] = useState(
         debtor?.firstDueDate ?? "",
     );
-    const [interestStartDate, setInterestStartDate] = useState(
-        debtor?.interestStartDate ?? today(),
+    const [disbursementDate, setDisbursementDate] = useState(
+        debtor?.disbursementDate ?? today(),
     );
     const [roundUp, setRoundUp] = useState(
         debtor ? debtor.payment % 10 === 0 : true,
@@ -59,8 +59,8 @@ export function StandardLoanDetailsStep({
 
     const principal = Number(amount);
     const extraDays =
-        firstDueDate && interestStartDate < firstDueDate
-            ? oddDays(interestStartDate, firstDueDate, loan.frequency)
+        firstDueDate && disbursementDate < firstDueDate
+            ? oddDays(disbursementDate, firstDueDate, loan.frequency)
             : 0;
     const preview =
         principal > 0 && installments
@@ -92,7 +92,7 @@ export function StandardLoanDetailsStep({
         formData.set("amount", amount);
         formData.set("installments", String(installments ?? ""));
         formData.set("firstDueDate", firstDueDate);
-        formData.set("interestStartDate", interestStartDate);
+        formData.set("disbursementDate", disbursementDate);
         formData.set("roundUp", String(roundUp));
 
         const parsed = parseDebtorForm(formData, { ...loan, maxAmount });
@@ -191,9 +191,9 @@ export function StandardLoanDetailsStep({
             <DateField
                 id="debtor-interest-start"
                 label="วันที่เบิกสินเชื่อ"
-                value={interestStartDate}
-                onChange={setInterestStartDate}
-                errors={errors.interestStartDate}
+                value={disbursementDate}
+                onChange={setDisbursementDate}
+                errors={errors.disbursementDate}
             />
 
             <DateField

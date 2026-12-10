@@ -81,7 +81,7 @@ function buildSchedule(debtId: string, loan: Loan, fields: DebtorFields) {
         method: loan.interestMethod,
         roundUp: fields.roundUp,
         extraDays: oddDays(
-            fields.interestStartDate,
+            fields.disbursementDate,
             fields.firstDueDate,
             loan.frequency,
         ),
@@ -295,7 +295,7 @@ export async function createDebtor(formData: FormData): Promise<ActionResult> {
                     loanId,
                     amount: fields.amount,
                     installments: fields.installments,
-                    interestStartDate: toDate(fields.interestStartDate),
+                    interestStartDate: toDate(fields.disbursementDate),
                 },
             });
             await tx.installment.createMany({
@@ -363,7 +363,7 @@ export async function updateDebtor(
                     data: {
                         amount: fields.amount,
                         installments: fields.installments,
-                        interestStartDate: toDate(fields.interestStartDate),
+                        interestStartDate: toDate(fields.disbursementDate),
                     },
                 });
                 await tx.installment.deleteMany({ where: { debtId: id } });
