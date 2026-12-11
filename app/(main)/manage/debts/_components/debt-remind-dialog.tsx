@@ -102,8 +102,8 @@ export function DebtRemindDialog({
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {single
-                            ? `ระบบจะส่งข้อความทาง LINE สรุป${scope}และยอดรวม`
-                            : `ระบบจะส่งข้อความทาง LINE คนละ 1 ข้อความ สรุป${scope}และยอดรวมของแต่ละคน`}
+                            ? `ระบบจะส่งข้อความทาง LINE สรุป${scope} และยอดรวม`
+                            : `ระบบจะส่งข้อความทาง LINE คนละ 1 ข้อความ สรุป${scope} และยอดรวมของแต่ละคน`}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
 

@@ -522,51 +522,89 @@ export async function remindDebts(
     }
 }
 
+/**
+ * Marks `ids` paid, all or none: returns each one's principal to its loan and
+ * closes any debt left with nothing unpaid.
+ */
+async function markPaid(tx: Prisma.TransactionClient, ids: string[]) {
+    const NOT_FOUND = "ไม่พบงวดที่ต้องการชำระ";
+
+    const targets = await tx.installment.findMany({
+        where: { id: { in: ids } },
+        select: { debtId: true },
+    });
+    if (targets.length !== ids.length) throw new ActionError(NOT_FOUND);
+
+    // Same lock as updateDebt/deleteDebt: no rebuild or delete mid-payment.
+    // Sorted, so two overlapping payments lock in the same order.
+    const debtIds = [...new Set(targets.map((t) => t.debtId))].sort();
+    for (const id of debtIds) await lockRow(tx, "Debt", id);
+
+    const { count } = await tx.installment.updateMany({
+        where: { id: { in: ids }, paid: false },
+        data: { paid: true, paidAt: new Date() },
+    });
+    if (count !== ids.length) {
+        const exists = await tx.installment.count({
+            where: { id: { in: ids } },
+        });
+        throw new ActionError(
+            exists !== ids.length
+                ? NOT_FOUND
+                : ids.length === 1
+                  ? "งวดนี้ชำระแล้ว"
+                  : "มีบางงวดชำระไปแล้ว กรุณาลองใหม่อีกครั้ง",
+        );
+    }
+
+    const paid = await tx.installment.findMany({
+        where: { id: { in: ids } },
+        select: { principal: true, debt: { select: { loanId: true } } },
+    });
+    const byLoan = new Map<string, number>();
+    for (const p of paid)
+        byLoan.set(
+            p.debt.loanId,
+            (byLoan.get(p.debt.loanId) ?? 0) + p.principal.toNumber(),
+        );
+    for (const loanId of [...byLoan.keys()].sort())
+        await returnToLoan(tx, loanId, byLoan.get(loanId)!);
+
+    const stillOwing = await tx.installment.groupBy({
+        by: ["debtId"],
+        where: { debtId: { in: debtIds }, paid: false },
+    });
+    const owing = new Set(stillOwing.map((r) => r.debtId));
+    const settled = debtIds.filter((id) => !owing.has(id));
+    if (settled.length > 0)
+        await tx.debt.updateMany({
+            where: { id: { in: settled } },
+            data: { status: "PAID" },
+        });
+}
+
 export async function payInstallment(
     installmentId: string,
 ): Promise<ActionResult> {
+    return payInstallments([installmentId]);
+}
+
+/** Pays several installments at once, across any of the debtor's debts. */
+export async function payInstallments(
+    installmentIds: string[],
+): Promise<ActionResult> {
     if (!(await isAdmin())) return FORBIDDEN;
 
+    if (
+        !Array.isArray(installmentIds) ||
+        installmentIds.length === 0 ||
+        !installmentIds.every((id) => typeof id === "string")
+    )
+        return { ok: false, error: "ไม่พบงวดที่ต้องการชำระ" };
+    const ids = [...new Set(installmentIds)];
+
     try {
-        await prisma.$transaction(async (tx) => {
-            const target = await tx.installment.findUnique({
-                where: { id: installmentId },
-                select: { debtId: true },
-            });
-            if (!target) throw new ActionError("ไม่พบงวดที่ต้องการชำระ");
-
-            // Same lock as updateDebt/deleteDebt: no rebuild or delete mid-payment.
-            await lockRow(tx, "Debt", target.debtId);
-
-            const { count } = await tx.installment.updateMany({
-                where: { id: installmentId, paid: false },
-                data: { paid: true, paidAt: new Date() },
-            });
-            if (count === 0) {
-                const exists = await tx.installment.count({
-                    where: { id: installmentId },
-                });
-                throw new ActionError(
-                    exists ? "งวดนี้ชำระแล้ว" : "ไม่พบงวดที่ต้องการชำระ",
-                );
-            }
-
-            const { principal, debt } = await tx.installment.findUniqueOrThrow({
-                where: { id: installmentId },
-                select: { principal: true, debt: { select: { loanId: true } } },
-            });
-            await returnToLoan(tx, debt.loanId, Number(principal));
-
-            const unpaid = await tx.installment.count({
-                where: { debtId: target.debtId, paid: false },
-            });
-            if (unpaid === 0)
-                await tx.debt.update({
-                    where: { id: target.debtId },
-                    data: { status: "PAID" },
-                });
-        });
-
+        await prisma.$transaction((tx) => markPaid(tx, ids));
         revalidate();
         return { ok: true };
     } catch (e) {

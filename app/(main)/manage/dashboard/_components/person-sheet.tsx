@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { ChevronRight, HandCoins, MessageCircle } from "lucide-react";
 import type { DebtInstallment, DebtItem } from "@/app/actions/debts/debt.types";
 import { dueThroughMonth } from "@/app/actions/debts/debt.due";
+import { DebtPayAllDialog } from "@/app/(main)/manage/debts/_components/debt-pay-all-dialog";
 import { DebtPayDialog } from "@/app/(main)/manage/debts/_components/debt-pay-dialog";
 import { DebtRemindDialog } from "@/app/(main)/manage/debts/_components/debt-remind-dialog";
 import { DateTile } from "@/components/debt/date-tile";
@@ -22,7 +23,6 @@ import { baht } from "@/lib/format";
 
 type DueRow = { debt: DebtItem; installment: DebtInstallment };
 
-/** Unpaid installments due up to the end of `month`, oldest first. */
 function dueThrough(debts: DebtItem[], month: string): DueRow[] {
     return debts
         .flatMap((debt) =>
@@ -36,10 +36,6 @@ function dueThrough(debts: DebtItem[], month: string): DueRow[] {
         );
 }
 
-/**
- * Makes a debtor's row open a drawer of what they owe through `month`, where
- * each installment can be paid and the debtor reminded over LINE.
- */
 export function PersonSheet({
     name,
     picture,
@@ -51,17 +47,15 @@ export function PersonSheet({
     name: string | null;
     picture: string | null;
     debts: DebtItem[];
-    /** "YYYY-MM" — the month the card is showing. */
     month: string;
     today: string;
-    /** The row's content. */
     children: ReactNode;
 }) {
     const [reminding, setReminding] = useState<DebtItem[] | null>(null);
     const [listOpen, setListOpen] = useState(false);
     const [paying, setPaying] = useState<DueRow | null>(null);
-    // Keeps the pay dialog's text while it animates closed.
     const [payDebt, setPayDebt] = useState<DebtItem | null>(null);
+    const [payingAll, setPayingAll] = useState<DebtInstallment[] | null>(null);
 
     const rows = dueThrough(debts, month);
     const total = rows.reduce((s, r) => s + r.installment.amount, 0);
@@ -76,7 +70,6 @@ export function PersonSheet({
             <div className="relative -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted/60 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
                 {children}
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                {/* Covers the row, so the content inside stays plain markup. */}
                 <button
                     type="button"
                     aria-label={`ดูยอดของ ${name ?? "ลูกหนี้"}`}
@@ -128,6 +121,20 @@ export function PersonSheet({
                                         {baht(total)}
                                     </span>
                                 </div>
+
+                                {rows.length > 1 && (
+                                    <Button
+                                        size="lg"
+                                        onClick={() =>
+                                            setPayingAll(
+                                                rows.map((r) => r.installment),
+                                            )
+                                        }
+                                    >
+                                        <HandCoins data-icon="inline-start" />
+                                        รับชำระทั้งหมด
+                                    </Button>
+                                )}
                                 <Button
                                     variant="outline"
                                     size="lg"
@@ -144,6 +151,11 @@ export function PersonSheet({
                         debtors={reminding}
                         throughMonth={month}
                         onClose={() => setReminding(null)}
+                    />
+                    <DebtPayAllDialog
+                        name={name}
+                        installments={payingAll}
+                        onClose={() => setPayingAll(null)}
                     />
                     {payDebt && (
                         <DebtPayDialog
