@@ -56,14 +56,19 @@ async function Dashboard() {
 
             <KpiTiles data={data} />
 
-            <CashFlowChart
-                flow={data.flow}
-                currentMonth={data.today.slice(0, 7)}
-            />
-
             <DebtorScheduleCard schedule={data.debtorSchedule} />
 
-            <LoanPortfolioCard loans={data.loans} />
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <CashFlowChart
+                    flow={data.flow}
+                    currentMonth={data.today.slice(0, 7)}
+                />
+                {/* The chart sets the row height; long loan lists scroll. */}
+                <LoanPortfolioCard
+                    loans={data.loans}
+                    className="max-xl:max-h-96 xl:h-0 xl:min-h-full"
+                />
+            </div>
         </div>
     );
 }

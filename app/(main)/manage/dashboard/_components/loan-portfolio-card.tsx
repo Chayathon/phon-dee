@@ -6,13 +6,20 @@ import { baht, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SectionCard, SectionEmpty } from "./section-card";
 
-export function LoanPortfolioCard({ loans }: { loans: LoanPortfolio[] }) {
+export function LoanPortfolioCard({
+    loans,
+    className,
+}: {
+    loans: LoanPortfolio[];
+    className?: string;
+}) {
     return (
         <SectionCard
             title="พอร์ตตามสินเชื่อ"
             description="เงินต้นที่ปล่อยอยู่เทียบกับวงเงินคงเหลือ"
             href="/manage/loans"
             linkLabel="จัดการสินเชื่อ"
+            className={className}
         >
             {loans.length === 0 ? (
                 <SectionEmpty
@@ -26,7 +33,7 @@ export function LoanPortfolioCard({ loans }: { loans: LoanPortfolio[] }) {
                     เพิ่มสินเชื่อในหน้าสินเชื่อเพื่อเริ่มปล่อยกู้
                 </SectionEmpty>
             ) : (
-                <ul className="grid gap-3 px-5 pb-5 md:grid-cols-2 2xl:grid-cols-3">
+                <ul className="min-h-0 flex-1 divide-y overflow-y-auto px-5 pb-2">
                     {loans.map((loan) => (
                         <LoanRow key={loan.id} loan={loan} />
                     ))}
@@ -41,16 +48,16 @@ function LoanRow({ loan }: { loan: LoanPortfolio }) {
     const used = percent(loan.outstandingPrincipal, capital);
 
     return (
-        <li className="grid content-start gap-3 rounded-2xl border p-4">
-            <div className="flex items-center gap-3">
+        <li className="grid gap-2 py-3">
+            <div className="flex items-center gap-2.5">
                 <LoanAvatar
                     name={loan.name}
                     imageUrl={loan.imageUrl}
-                    className={cn("size-10", !loan.active && "grayscale")}
+                    className={cn("size-8", !loan.active && "grayscale")}
                 />
-                <div className="grid min-w-0 flex-1 gap-0.5">
+                <div className="grid min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-medium">
+                        <span className="truncate text-sm font-medium">
                             {loan.name}
                         </span>
                         {!loan.active && (
@@ -69,20 +76,15 @@ function LoanRow({ loan }: { loan: LoanPortfolio }) {
                         )}
                     </span>
                 </div>
-                <div className="grid shrink-0 justify-items-end gap-0.5">
-                    <span className="text-xs text-muted-foreground">
-                        ปล่อยกู้อยู่
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                        {baht(loan.outstandingPrincipal)}
-                    </span>
-                </div>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {baht(loan.outstandingPrincipal)}
+                </span>
             </div>
 
-            <div className="grid gap-1.5">
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                 <div
                     aria-hidden
-                    className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted"
+                    className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
                 >
                     {loan.outstandingPrincipal > 0 && (
                         <div
@@ -91,10 +93,9 @@ function LoanRow({ loan }: { loan: LoanPortfolio }) {
                         />
                     )}
                 </div>
-                <p className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-                    <span>ใช้วงเงิน {used}%</span>
-                    <span>คงเหลือ {baht(loan.availableAmount)}</span>
-                </p>
+                <span className="shrink-0">
+                    ใช้ {used}% · เหลือ {baht(loan.availableAmount)}
+                </span>
             </div>
         </li>
     );

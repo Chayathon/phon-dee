@@ -80,7 +80,7 @@ export function CashFlowChart({
                 </div>
             }
         >
-            <div className="grid gap-4 px-5 pb-5">
+            <div className="grid gap-3 px-5 pb-5">
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {SERIES.map((s) => (
                         <li key={s.key} className="flex items-center gap-1.5">
@@ -101,7 +101,7 @@ export function CashFlowChart({
                     {/* Y axis */}
                     <div
                         aria-hidden
-                        className="relative mb-6 h-56 w-12 shrink-0"
+                        className="relative mb-6 h-40 w-12 shrink-0"
                     >
                         {Array.from({ length: TICKS + 1 }, (_, i) => (
                             <span
@@ -122,7 +122,7 @@ export function CashFlowChart({
                         {/* Gridlines */}
                         <div
                             aria-hidden
-                            className="pointer-events-none absolute inset-x-0 top-0 h-56"
+                            className="pointer-events-none absolute inset-x-0 top-0 h-40"
                         >
                             {Array.from({ length: TICKS + 1 }, (_, i) => (
                                 <div
@@ -138,7 +138,7 @@ export function CashFlowChart({
                             ))}
                         </div>
 
-                        <div className="relative flex gap-1 sm:gap-3">
+                        <div className="relative flex gap-1 sm:gap-2">
                             {flow.map((m) => (
                                 <MonthBar
                                     key={m.month}
@@ -150,7 +150,7 @@ export function CashFlowChart({
                         </div>
 
                         {top === 0 && (
-                            <p className="absolute inset-x-0 top-24 text-center text-sm text-muted-foreground">
+                            <p className="absolute inset-x-0 top-16 text-center text-sm text-muted-foreground">
                                 ยังไม่มีงวดผ่อนชำระในช่วงนี้
                             </p>
                         )}
@@ -185,7 +185,7 @@ function MonthBar({
                     current && "bg-muted/70",
                 )}
             >
-                <div className="flex h-56 w-full items-end justify-center px-0.5 sm:px-1.5">
+                <div className="flex h-40 w-full items-end justify-center px-0.5 sm:px-1.5">
                     {sum > 0 && (
                         <div
                             className="flex w-full max-w-12 flex-col-reverse gap-0.5 overflow-hidden rounded-t-[4px] transition-opacity group-hover/bar:opacity-80"
