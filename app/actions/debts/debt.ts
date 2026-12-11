@@ -33,7 +33,8 @@ import {
     type ReminderItem,
 } from "@/app/actions/debts/debt.flex";
 import {
-    dueInstallments,
+    MONTH_RE,
+    remindInstallments,
     dueStatus,
     sumAmount,
 } from "@/app/actions/debts/debt.due";
@@ -413,8 +414,17 @@ export async function deleteDebt(id: string): Promise<ActionResult> {
 /** Upper bound per call; LINE push is one request per recipient. */
 const MAX_BULK_REMIND = 200;
 
-export async function remindDebts(ids: string[]): Promise<BulkRemindResult> {
+/**
+ * @param throughMonth "YYYY-MM": remind every unpaid installment due up to the
+ * end of that month, instead of only what is due by today.
+ */
+export async function remindDebts(
+    ids: string[],
+    throughMonth?: string,
+): Promise<BulkRemindResult> {
     if (!(await isAdmin())) return { ok: false, error: "Forbidden" };
+    if (throughMonth !== undefined && !MONTH_RE.test(throughMonth))
+        return { ok: false, error: "เดือนไม่ถูกต้อง" };
 
     const unique = [...new Set(ids)];
     if (unique.length === 0)
@@ -451,7 +461,7 @@ export async function remindDebts(ids: string[]): Promise<BulkRemindResult> {
                 userName: debt.user.name,
                 items: [],
             };
-            for (const r of dueInstallments(rows, todayIso)) {
+            for (const r of remindInstallments(rows, todayIso, throughMonth)) {
                 group.items.push({
                     loanName: debt.loan.name,
                     productName:
@@ -469,7 +479,12 @@ export async function remindDebts(ids: string[]): Promise<BulkRemindResult> {
             if (group.items.length > 0) byUser.set(debt.userId, group);
         }
         if (byUser.size === 0)
-            return { ok: false, error: "รายการหนี้ที่เลือกชำระครบทุกงวดแล้ว" };
+            return {
+                ok: false,
+                error: throughMonth
+                    ? "ไม่มีงวดที่ต้องชำระในช่วงนี้"
+                    : "รายการหนี้ที่เลือกชำระครบทุกงวดแล้ว",
+            };
 
         const groups = [...byUser].map(([userId, g]) => {
             const items = g.items.toSorted((a, b) =>

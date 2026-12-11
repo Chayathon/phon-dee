@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { getDashboard } from "@/app/actions/dashboard/dashboard.queries";
+import { listDebts } from "@/app/actions/debts/debt.queries";
+import type { DebtItem } from "@/app/actions/debts/debt.types";
 import { BalanceHero } from "@/components/debt/balance-hero";
 import { thaiDate } from "@/lib/date";
 import { baht, percent } from "@/lib/format";
@@ -9,12 +11,16 @@ import { DebtorScheduleCard } from "./_components/debtor-schedule-card";
 import { KpiTiles } from "./_components/kpi-tiles";
 import { LoanPortfolioCard } from "./_components/loan-portfolio-card";
 import { MonthDueCard } from "./_components/month-due-card";
-import { RecentPaymentsCard } from "./_components/recent-payments-card";
-import { StatusCard } from "./_components/status-card";
 
 async function Dashboard() {
-    const data = await getDashboard();
+    const [data, debts] = await Promise.all([getDashboard(), listDebts()]);
     if (!data) return null;
+
+    const debtsByUser: Record<string, DebtItem[]> = {};
+    for (const d of debts) {
+        if (d.status !== "ACTIVE") continue;
+        (debtsByUser[d.userId] ??= []).push(d);
+    }
 
     const { portfolio } = data;
     const lifetime = portfolio.collected + portfolio.outstanding;
@@ -43,32 +49,21 @@ async function Dashboard() {
                 />
                 <MonthDueCard
                     schedule={data.debtorSchedule}
+                    debts={debtsByUser}
                     today={data.today}
                 />
             </div>
 
             <KpiTiles data={data} />
 
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <CashFlowChart
-                    flow={data.flow}
-                    currentMonth={data.today.slice(0, 7)}
-                />
-                <StatusCard
-                    counts={data.statusCounts}
-                    thisMonth={data.thisMonth}
-                />
-            </div>
+            <CashFlowChart
+                flow={data.flow}
+                currentMonth={data.today.slice(0, 7)}
+            />
 
             <DebtorScheduleCard schedule={data.debtorSchedule} />
 
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <LoanPortfolioCard loans={data.loans} />
-                <RecentPaymentsCard
-                    payments={data.recentPayments}
-                    today={data.today}
-                />
-            </div>
+            <LoanPortfolioCard loans={data.loans} />
         </div>
     );
 }

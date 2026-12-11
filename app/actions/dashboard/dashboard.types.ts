@@ -1,5 +1,4 @@
 import type { LoanType } from "@/app/actions/loans/loan.types";
-import type { DebtDisplayStatus } from "@/components/debt/status-badge";
 
 /** One month of money in: what came in, what's late and what's still to come. */
 export type MonthFlow = {
@@ -61,17 +60,6 @@ export type LoanPortfolio = {
     overdueAmount: number;
 };
 
-export type RecentPayment = {
-    id: string;
-    userName: string | null;
-    userPicture: string | null;
-    loanName: string;
-    no: number;
-    installments: number;
-    amount: number;
-    paidDate: string;
-};
-
 export type DashboardData = {
     today: string;
     /** Every debt, paid off or not. */
@@ -89,18 +77,14 @@ export type DashboardData = {
         /** Paid during this month, whatever the due date. */
         collected: number;
         lastMonthCollected: number;
-        /** All installments due this month. */
-        due: number;
-        /** Of `due`, how much is paid. */
-        dueCollected: number;
+        /** Principal of debts created this month. */
+        lent: number;
+        lastMonthLent: number;
+        newDebts: number;
     };
-    overdue: {
-        amount: number;
-        installments: number;
-        debtors: number;
-    };
-    /** Unpaid installments due today on active debts. */
-    dueToday: {
+    /** Unpaid installments on active debts more than `days` past due. */
+    longOverdue: {
+        days: number;
         amount: number;
         installments: number;
         debtors: number;
@@ -110,9 +94,7 @@ export type DashboardData = {
         available: number;
         activeLoans: number;
     };
-    statusCounts: Record<DebtDisplayStatus, number>;
     flow: MonthFlow[];
     debtorSchedule: DebtorSchedule;
     loans: LoanPortfolio[];
-    recentPayments: RecentPayment[];
 };

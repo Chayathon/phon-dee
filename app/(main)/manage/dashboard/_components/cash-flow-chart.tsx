@@ -59,21 +59,23 @@ export function CashFlowChart({
     currentMonth: string;
 }) {
     const top = niceTop(Math.max(...flow.map(total)));
-    const ahead = flow
-        .filter((m) => m.month >= currentMonth)
-        .reduce((s, m) => s + m.scheduled, 0);
+    const past = flow.filter((m) => m.month < currentMonth);
+    const average =
+        past.length > 0
+            ? past.reduce((s, m) => s + m.collected, 0) / past.length
+            : 0;
 
     return (
         <SectionCard
             title="ยอดรับชำระรายเดือน"
-            description="ย้อนหลัง 5 เดือน และยอดที่จะครบกำหนดอีก 6 เดือน"
+            description={`ย้อนหลัง ${past.length} เดือนถึงเดือนนี้`}
             aside={
                 <div className="grid shrink-0 justify-items-end gap-0.5 text-right">
                     <span className="text-xs text-muted-foreground">
-                        รอรับจากนี้
+                        รับเฉลี่ยต่อเดือน
                     </span>
                     <span className="font-semibold tabular-nums">
-                        {baht(ahead)}
+                        {baht(average)}
                     </span>
                 </div>
             }
@@ -136,7 +138,7 @@ export function CashFlowChart({
                             ))}
                         </div>
 
-                        <div className="relative flex gap-0.5 sm:gap-1.5">
+                        <div className="relative flex gap-1 sm:gap-3">
                             {flow.map((m) => (
                                 <MonthBar
                                     key={m.month}
@@ -186,7 +188,7 @@ function MonthBar({
                 <div className="flex h-56 w-full items-end justify-center px-0.5 sm:px-1.5">
                     {sum > 0 && (
                         <div
-                            className="flex w-full max-w-7 flex-col-reverse gap-0.5 overflow-hidden rounded-t-[4px] transition-opacity group-hover/bar:opacity-80"
+                            className="flex w-full max-w-12 flex-col-reverse gap-0.5 overflow-hidden rounded-t-[4px] transition-opacity group-hover/bar:opacity-80"
                             style={{ height: `${height}%` }}
                         >
                             {SERIES.map(

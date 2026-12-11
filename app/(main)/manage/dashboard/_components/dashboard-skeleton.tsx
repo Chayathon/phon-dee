@@ -15,20 +15,14 @@ export function DashboardSkeleton() {
                 ))}
             </div>
 
-            {/* Cash-flow chart + contract status. */}
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Skeleton className="h-96 rounded-3xl" />
-                <Skeleton className="h-96 rounded-3xl" />
-            </div>
+            {/* Cash-flow chart. */}
+            <Skeleton className="h-96 rounded-3xl" />
 
             {/* Who pays what, per month. */}
             <Skeleton className="h-96 rounded-3xl" />
 
-            {/* Loan products + recent payments. */}
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Skeleton className="h-80 rounded-3xl" />
-                <Skeleton className="h-80 rounded-3xl" />
-            </div>
+            {/* Loan products. */}
+            <Skeleton className="h-64 rounded-3xl" />
         </div>
     );
 }

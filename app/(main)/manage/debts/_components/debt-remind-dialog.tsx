@@ -19,20 +19,27 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { thaiMonth } from "@/lib/date";
 import { baht } from "@/lib/format";
 import { summarizeReminders } from "../lib/remind-summary";
 
 export function DebtRemindDialog({
     debtors,
+    throughMonth,
     onClose,
     onSent,
 }: {
     debtors: DebtItem[] | null;
+    /** "YYYY-MM": send every unpaid installment due up to this month's end. */
+    throughMonth?: string;
     onClose: () => void;
     onSent?: () => void;
 }) {
     const [pending, startTransition] = useTransition();
-    const summary = summarizeReminders(debtors ?? []);
+    const summary = summarizeReminders(debtors ?? [], throughMonth);
+    const scope = throughMonth
+        ? `งวดที่ต้องชำระถึง${thaiMonth(`${throughMonth}-01`)}`
+        : "งวดที่ครบกำหนด";
     const single = summary.groups.length === 1 ? summary.groups[0] : null;
 
     function confirmSend() {
@@ -40,7 +47,7 @@ export function DebtRemindDialog({
 
         const ids = debtors.map((d) => d.id);
         startTransition(async () => {
-            const res = await remindDebts(ids);
+            const res = await remindDebts(ids, throughMonth);
             if (!res.ok) {
                 toast.add({
                     title: "ส่งข้อความไม่สำเร็จ",
@@ -95,8 +102,8 @@ export function DebtRemindDialog({
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {single
-                            ? "ระบบจะส่งข้อความทาง LINE สรุปงวดที่ครบกำหนดและยอดรวม"
-                            : "ระบบจะส่งข้อความทาง LINE คนละ 1 ข้อความ สรุปงวดที่ครบกำหนดและยอดรวมของแต่ละคน"}
+                            ? `ระบบจะส่งข้อความทาง LINE สรุป${scope}และยอดรวม`
+                            : `ระบบจะส่งข้อความทาง LINE คนละ 1 ข้อความ สรุป${scope}และยอดรวมของแต่ละคน`}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
 

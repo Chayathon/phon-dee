@@ -1,5 +1,5 @@
 import {
-    CalendarClock,
+    Banknote,
     CircleAlert,
     HandCoins,
     Landmark,
@@ -10,13 +10,12 @@ import {
 import type { ReactNode } from "react";
 import type { DashboardData } from "@/app/actions/dashboard/dashboard.types";
 import { Card } from "@/components/ui/card";
-import { baht } from "@/lib/format";
+import { baht, bahtCompact, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function KpiTiles({ data }: { data: DashboardData }) {
-    const { thisMonth, overdue, dueToday, capacity } = data;
-    const late = overdue.amount > 0;
-    const today = dueToday.amount > 0;
+    const { thisMonth, longOverdue, portfolio, capacity } = data;
+    const late = longOverdue.amount > 0;
 
     return (
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -30,25 +29,22 @@ export function KpiTiles({ data }: { data: DashboardData }) {
                     previous={thisMonth.lastMonthCollected}
                 />
             </Kpi>
+            <Kpi icon={Banknote} label="ปล่อยกู้เดือนนี้" value={thisMonth.lent}>
+                {thisMonth.newDebts > 0
+                    ? `${thisMonth.newDebts} สัญญาใหม่`
+                    : "ยังไม่มีสัญญาใหม่"}
+                {thisMonth.lastMonthLent > 0 &&
+                    ` · เดือนก่อน ${bahtCompact(thisMonth.lastMonthLent)}`}
+            </Kpi>
             <Kpi
                 icon={CircleAlert}
-                label="ค้างชำระ"
-                value={overdue.amount}
+                label={`ค้างเกิน ${longOverdue.days} วัน`}
+                value={longOverdue.amount}
                 tone={late ? "danger" : undefined}
             >
                 {late
-                    ? `${overdue.installments} งวด จาก ${overdue.debtors} คน`
-                    : "ไม่มีงวดค้างชำระ"}
-            </Kpi>
-            <Kpi
-                icon={CalendarClock}
-                label="ครบกำหนดวันนี้"
-                value={dueToday.amount}
-                tone={today ? "warning" : undefined}
-            >
-                {today
-                    ? `${dueToday.installments} งวด จาก ${dueToday.debtors} คน`
-                    : "ไม่มีงวดครบกำหนดวันนี้"}
+                    ? `${percent(longOverdue.amount, portfolio.outstanding)}% ของยอดคงค้าง · ${longOverdue.debtors} คน`
+                    : `ไม่มีงวดค้างเกิน ${longOverdue.days} วัน`}
             </Kpi>
             <Kpi
                 icon={Landmark}
@@ -63,17 +59,12 @@ export function KpiTiles({ data }: { data: DashboardData }) {
     );
 }
 
-/** Same colours as the overdue / due-today status badges. */
+/** Same colours as the overdue status badge. */
 const TONES = {
     danger: {
         card: "ring-destructive/40",
         icon: "bg-destructive/10 text-destructive",
         value: "text-destructive",
-    },
-    warning: {
-        card: "ring-amber-400/60",
-        icon: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-        value: "text-amber-600 dark:text-amber-400",
     },
 };
 

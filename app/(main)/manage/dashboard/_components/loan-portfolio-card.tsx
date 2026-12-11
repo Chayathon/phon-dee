@@ -26,7 +26,7 @@ export function LoanPortfolioCard({ loans }: { loans: LoanPortfolio[] }) {
                     เพิ่มสินเชื่อในหน้าสินเชื่อเพื่อเริ่มปล่อยกู้
                 </SectionEmpty>
             ) : (
-                <ul className="divide-y px-5 pb-2">
+                <ul className="grid gap-3 px-5 pb-5 md:grid-cols-2 2xl:grid-cols-3">
                     {loans.map((loan) => (
                         <LoanRow key={loan.id} loan={loan} />
                     ))}
@@ -41,7 +41,7 @@ function LoanRow({ loan }: { loan: LoanPortfolio }) {
     const used = percent(loan.outstandingPrincipal, capital);
 
     return (
-        <li className="grid gap-3 py-3.5">
+        <li className="grid content-start gap-3 rounded-2xl border p-4">
             <div className="flex items-center gap-3">
                 <LoanAvatar
                     name={loan.name}

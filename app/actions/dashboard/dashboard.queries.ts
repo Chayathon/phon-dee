@@ -3,21 +3,19 @@ import "server-only";
 import prisma from "@/lib/prisma";
 import { isAdmin } from "@/lib/guard";
 import { toFileUrl } from "@/lib/file";
-import { addMonths, bangkokIso, toIso, today } from "@/lib/date";
+import { addMonths, bangkokIso, daysUntil, toIso, today } from "@/lib/date";
 import { roundMoney } from "@/lib/interest";
-import { debtStatus } from "@/components/debt/status-badge";
 import type {
     DashboardData,
     DebtorDueRow,
     LoanPortfolio,
     MonthFlow,
-    RecentPayment,
 } from "@/app/actions/dashboard/dashboard.types";
 
 const MONTHS_BACK = 5;
-const MONTHS_AHEAD = 6;
-const RECENT_PAYMENTS = 6;
 const SCHEDULE_MONTHS = 6;
+/** Past due by more than this many days counts as long overdue. */
+const LONG_OVERDUE_DAYS = 30;
 
 export async function getDashboard(): Promise<DashboardData | null> {
     if (!(await isAdmin())) return null;
@@ -29,14 +27,12 @@ export async function getDashboard(): Promise<DashboardData | null> {
                 status: true,
                 userId: true,
                 loanId: true,
-                installments: true,
-                productName: true,
+                amount: true,
+                createdAt: true,
                 user: { select: { name: true, picture: true } },
-                loan: { select: { name: true } },
                 installmentItems: {
                     orderBy: { dueDate: "asc" },
                     select: {
-                        id: true,
                         amount: true,
                         principal: true,
                         dueDate: true,
@@ -64,7 +60,7 @@ export async function getDashboard(): Promise<DashboardData | null> {
     const lastMonth = addMonths(thisMonth, -1);
 
     const flow = new Map<string, MonthFlow>();
-    for (let i = -MONTHS_BACK; i <= MONTHS_AHEAD; i++) {
+    for (let i = -MONTHS_BACK; i <= 0; i++) {
         const month = addMonths(thisMonth, i);
         flow.set(month, { month, collected: 0, overdue: 0, scheduled: 0 });
     }
@@ -79,20 +75,13 @@ export async function getDashboard(): Promise<DashboardData | null> {
     const month = {
         collected: 0,
         lastMonthCollected: 0,
-        due: 0,
-        dueCollected: 0,
+        lent: 0,
+        lastMonthLent: 0,
+        newDebts: 0,
     };
-    const overdue = { amount: 0, installments: 0 };
-    const overdueDebtors = new Set<string>();
-    const dueToday = { amount: 0, installments: 0 };
-    const dueTodayDebtors = new Set<string>();
+    const longOverdue = { amount: 0, installments: 0 };
+    const longOverdueDebtors = new Set<string>();
     const activeDebtors = new Set<string>();
-    const statusCounts: DashboardData["statusCounts"] = {
-        overdue: 0,
-        today: 0,
-        active: 0,
-        done: 0,
-    };
     const byLoan = new Map<
         string,
         Pick<
@@ -105,7 +94,6 @@ export async function getDashboard(): Promise<DashboardData | null> {
         addMonths(thisMonth, i),
     );
     const debtorRows = new Map<string, DebtorDueRow>();
-    const payments: { at: number; item: RecentPayment }[] = [];
 
     for (const d of debts) {
         const active = d.status === "ACTIVE";
@@ -115,6 +103,14 @@ export async function getDashboard(): Promise<DashboardData | null> {
             overdueAmount: 0,
         };
         byLoan.set(d.loanId, loanStats);
+
+        const createdMonth = bangkokIso(d.createdAt).slice(0, 7);
+        if (createdMonth === thisMonth) {
+            month.lent += d.amount.toNumber();
+            month.newDebts++;
+        } else if (createdMonth === lastMonth) {
+            month.lastMonthLent += d.amount.toNumber();
+        }
         if (active) {
             portfolio.activeDebts++;
             loanStats.activeDebts++;
@@ -145,14 +141,10 @@ export async function getDashboard(): Promise<DashboardData | null> {
         }
         if (active && debtorRow) debtorRow.activeDebts++;
 
-        let overdueCount = 0;
-        let nextDue: string | null = null;
-
-        d.installmentItems.forEach((row, i) => {
+        d.installmentItems.forEach((row) => {
             const amount = row.amount.toNumber();
             const dueIso = toIso(row.dueDate);
             const dueMonth = dueIso.slice(0, 7);
-            if (dueMonth === thisMonth) month.due += amount;
             const cell = debtorRow?.cells[scheduleMonths.indexOf(dueMonth)];
 
             if (row.paid) {
@@ -162,25 +154,9 @@ export async function getDashboard(): Promise<DashboardData | null> {
                 portfolio.collected += amount;
                 if (paidMonth === thisMonth) month.collected += amount;
                 if (paidMonth === lastMonth) month.lastMonthCollected += amount;
-                if (dueMonth === thisMonth) month.dueCollected += amount;
                 if (cell) cell.paid += amount;
                 const bucket = flow.get(paidMonth);
                 if (bucket) bucket.collected += amount;
-                if (row.paidAt) {
-                    payments.push({
-                        at: row.paidAt.getTime(),
-                        item: {
-                            id: row.id,
-                            userName: d.user.name,
-                            userPicture: d.user.picture,
-                            loanName: d.loan.name,
-                            no: i + 1,
-                            installments: d.installments,
-                            amount,
-                            paidDate: paidIso,
-                        },
-                    });
-                }
                 return;
             }
 
@@ -189,7 +165,6 @@ export async function getDashboard(): Promise<DashboardData | null> {
             portfolio.outstanding += amount;
             portfolio.outstandingPrincipal += row.principal.toNumber();
             loanStats.outstandingPrincipal += row.principal.toNumber();
-            nextDue ??= dueIso;
 
             if (debtorRow) {
                 debtorRow.remaining += amount;
@@ -214,26 +189,14 @@ export async function getDashboard(): Promise<DashboardData | null> {
             if (bucket) bucket[late ? "overdue" : "scheduled"] += amount;
 
             if (late) {
-                overdueCount++;
-                overdue.amount += amount;
-                overdue.installments++;
-                overdueDebtors.add(d.userId);
                 loanStats.overdueAmount += amount;
-            }
-            if (dueIso === todayIso) {
-                dueToday.amount += amount;
-                dueToday.installments++;
-                dueTodayDebtors.add(d.userId);
+                if (daysUntil(dueIso, todayIso) < -LONG_OVERDUE_DAYS) {
+                    longOverdue.amount += amount;
+                    longOverdue.installments++;
+                    longOverdueDebtors.add(d.userId);
+                }
             }
         });
-
-        statusCounts[
-            debtStatus({
-                status: d.status,
-                overdueCount,
-                nextDue: nextDue ? { dueDate: nextDue } : null,
-            })
-        ]++;
     }
     portfolio.debtors = activeDebtors.size;
 
@@ -250,18 +213,15 @@ export async function getDashboard(): Promise<DashboardData | null> {
         thisMonth: {
             collected: roundMoney(month.collected),
             lastMonthCollected: roundMoney(month.lastMonthCollected),
-            due: roundMoney(month.due),
-            dueCollected: roundMoney(month.dueCollected),
+            lent: roundMoney(month.lent),
+            lastMonthLent: roundMoney(month.lastMonthLent),
+            newDebts: month.newDebts,
         },
-        overdue: {
-            amount: roundMoney(overdue.amount),
-            installments: overdue.installments,
-            debtors: overdueDebtors.size,
-        },
-        dueToday: {
-            amount: roundMoney(dueToday.amount),
-            installments: dueToday.installments,
-            debtors: dueTodayDebtors.size,
+        longOverdue: {
+            days: LONG_OVERDUE_DAYS,
+            amount: roundMoney(longOverdue.amount),
+            installments: longOverdue.installments,
+            debtors: longOverdueDebtors.size,
         },
         capacity: {
             available: roundMoney(
@@ -272,7 +232,6 @@ export async function getDashboard(): Promise<DashboardData | null> {
             ),
             activeLoans: activeLoans.length,
         },
-        statusCounts,
         flow: [...flow.values()].map((m) => ({
             month: m.month,
             collected: roundMoney(m.collected),
@@ -320,9 +279,5 @@ export async function getDashboard(): Promise<DashboardData | null> {
                 overdueAmount: roundMoney(stats?.overdueAmount ?? 0),
             };
         }),
-        recentPayments: payments
-            .sort((a, b) => b.at - a.at)
-            .slice(0, RECENT_PAYMENTS)
-            .map((p) => p.item),
     };
 }

@@ -1,4 +1,4 @@
-import { dueInstallments, sumAmount } from "@/app/actions/debts/debt.due";
+import { remindInstallments, sumAmount } from "@/app/actions/debts/debt.due";
 import type { DebtItem } from "@/app/actions/debts/debt.types";
 import { today } from "@/lib/date";
 
@@ -18,12 +18,16 @@ export type RemindSummary = {
     total: number;
 };
 
-export function summarizeReminders(debtors: DebtItem[]): RemindSummary {
+/** `throughMonth` ("YYYY-MM") matches `remindDebts`: everything due up to that month's end. */
+export function summarizeReminders(
+    debtors: DebtItem[],
+    throughMonth?: string,
+): RemindSummary {
     const todayIso = today();
     const byUser = new Map<string, RemindGroup>();
 
     for (const d of debtors) {
-        const due = dueInstallments(d.schedule, todayIso);
+        const due = remindInstallments(d.schedule, todayIso, throughMonth);
 
         if (due.length === 0) continue;
         const g = byUser.get(d.userId) ?? {
