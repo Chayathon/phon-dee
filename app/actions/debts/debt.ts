@@ -54,6 +54,7 @@ const PATH = "/manage/debts";
 function revalidate() {
     revalidatePath(PATH);
     revalidatePath("/manage/loans");
+    revalidatePath("/manage/dashboard");
 }
 
 /** The loan limits the debtor form is validated against, as plain numbers. */

@@ -14,6 +14,8 @@ const TZ = "Asia/Bangkok";
 export const toDate = (iso: string) => dayjs.utc(iso).toDate();
 export const toIso = (d: Date) => dayjs.utc(d).format(ISO_DATE);
 export const today = () => dayjs().tz(TZ).format(ISO_DATE);
+/** Calendar day in Bangkok for a timestamp (e.g. `paidAt`), as `YYYY-MM-DD`. */
+export const bangkokIso = (d: Date) => dayjs(d).tz(TZ).format(ISO_DATE);
 
 /**
  * `iso` moved by `n` payment periods (negative goes back). Monthly steps keep
@@ -32,6 +34,10 @@ export function addPeriods(
     return moved.format(ISO_DATE);
 }
 
+/** "2026-12" moved by `n` months → "2027-01" for n = 1. */
+export const addMonths = (ym: string, n: number) =>
+    dayjs.utc(`${ym}-01`).add(n, "month").format("YYYY-MM");
+
 export const daysUntil = (iso: string, fromIso: string = today()) =>
     dayjs.utc(iso).diff(dayjs.utc(fromIso), "day");
 
@@ -41,3 +47,4 @@ export const thaiDate = (iso: string) => formatThai(iso, "D MMM BBBB");
 export const thaiWeekday = (iso: string) => formatThai(iso, "dddd");
 export const thaiMonth = (iso: string) => formatThai(iso, "MMMM BBBB");
 export const thaiShortMonth = (iso: string) => formatThai(iso, "MMM");
+export const thaiShortMonthYear = (iso: string) => formatThai(iso, "MMM BB");

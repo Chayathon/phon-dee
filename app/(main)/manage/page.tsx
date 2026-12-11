@@ -1,7 +1,5 @@
-import React from "react";
+import { redirect } from "next/navigation";
 
-function page() {
-    return <div>Admin Panel</div>;
+export default function ManagePage() {
+    redirect("/manage/dashboard");
 }
-
-export default page;

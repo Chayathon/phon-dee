@@ -1,6 +1,7 @@
 import {
     Banknote,
     Landmark,
+    LayoutDashboard,
     Plus,
     ReceiptText,
     Settings,
@@ -9,6 +10,11 @@ import {
 import type { NavItem } from "./nav-group";
 
 export const managementMenu: NavItem[] = [
+    {
+        title: "ภาพรวม",
+        url: "/manage/dashboard",
+        icon: LayoutDashboard,
+    },
     {
         title: "รายการหนี้",
         url: "/manage/debts",
