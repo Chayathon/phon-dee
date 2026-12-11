@@ -1,21 +1,21 @@
 "use client";
 
-import { deleteDebtor } from "@/app/actions/debtors/debtor";
-import type { DebtorItem } from "@/app/actions/debtors/debtor.types";
+import { deleteDebt } from "@/app/actions/debts/debt";
+import type { DebtItem } from "@/app/actions/debts/debt.types";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 
-export function DebtorDeleteDialog({
+export function DebtDeleteDialog({
     debtor,
     onClose,
 }: {
-    debtor: DebtorItem | null;
+    debtor: DebtItem | null;
     onClose: () => void;
 }) {
     return (
         <ConfirmDeleteDialog
             target={debtor}
             onClose={onClose}
-            onConfirm={(d) => deleteDebtor(d.id)}
+            onConfirm={(d) => deleteDebt(d.id)}
             title={(d) => (
                 <>
                     ยืนยันที่จะลบหนี้ของ <strong>{d.userName}</strong>?
@@ -23,8 +23,8 @@ export function DebtorDeleteDialog({
             )}
             description="ตารางงวดชำระทั้งหมดจะถูกลบด้วย และไม่สามารถกู้คืนได้"
             confirmLabel="ลบหนี้"
-            successTitle="ลบลูกหนี้สำเร็จ"
-            errorTitle="ไม่สามารถลบลูกหนี้ได้"
+            successTitle="ลบรายการหนี้สำเร็จ"
+            errorTitle="ไม่สามารถลบรายการหนี้ได้"
             describe={(d) => d.userName ?? d.loanName}
         />
     );

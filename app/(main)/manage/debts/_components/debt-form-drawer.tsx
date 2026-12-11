@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ArrowLeft, ChevronRight, Search } from "lucide-react";
 import type {
-    DebtorItem,
+    DebtItem,
     UserOption,
-} from "@/app/actions/debtors/debtor.types";
+} from "@/app/actions/debts/debt.types";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { LOAN_TYPE_LABELS, LOAN_TYPES } from "@/lib/constants/loan";
 import { cn } from "@/lib/utils";
@@ -36,25 +36,25 @@ import { LoanSummary } from "./loan-summary";
 import { PayLaterDetailsStep } from "./pay-later-details-step";
 import { StandardLoanDetailsStep } from "./standard-loan-details-step";
 
-type DebtorFormDrawerProps = {
+type DebtFormDrawerProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    debtor?: DebtorItem;
+    debtor?: DebtItem;
     users: UserOption[];
     loans: LoanItem[];
 };
 
-export function DebtorFormDrawer({
+export function DebtFormDrawer({
     open,
     onOpenChange,
     debtor,
     users,
     loans,
-}: DebtorFormDrawerProps) {
+}: DebtFormDrawerProps) {
     return (
         <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
             <DrawerContent>
-                <DebtorWizard
+                <DebtWizard
                     key={debtor?.id ?? "new"}
                     debtor={debtor}
                     users={users}
@@ -68,12 +68,12 @@ export function DebtorFormDrawer({
 
 const STEP_TITLES = ["เลือกผู้ใช้งาน", "เลือกสินเชื่อ", "กรอกรายละเอียด"];
 
-function DebtorWizard({
+function DebtWizard({
     debtor,
     users,
     loans,
     onDone,
-}: Omit<DebtorFormDrawerProps, "open" | "onOpenChange"> & {
+}: Omit<DebtFormDrawerProps, "open" | "onOpenChange"> & {
     onDone: () => void;
 }) {
     const [step, setStep] = useState(debtor ? 3 : 1);
@@ -94,7 +94,7 @@ function DebtorWizard({
         <>
             <DrawerHeader>
                 <DrawerTitle>
-                    {debtor ? "แก้ไขลูกหนี้" : "เพิ่มลูกหนี้ใหม่"}
+                    {debtor ? "แก้ไขรายการหนี้" : "เพิ่มรายการหนี้ใหม่"}
                 </DrawerTitle>
                 <DrawerDescription className={debtor ? undefined : "sr-only"}>
                     {debtor
@@ -105,7 +105,7 @@ function DebtorWizard({
                     <Stepper
                         value={step}
                         onValueChange={setStep}
-                        aria-label="ขั้นตอนการเพิ่มลูกหนี้"
+                        aria-label="ขั้นตอนการเพิ่มรายการหนี้"
                         className="pt-3"
                     >
                         {STEP_TITLES.map((title, i) => (
@@ -165,7 +165,7 @@ function DebtorWizard({
             )}
             {step === 3 && user && !loan && (
                 <p className="p-4 text-sm text-destructive">
-                    ไม่พบสินเชื่อของลูกหนี้รายนี้
+                    ไม่พบสินเชื่อของรายการหนี้นี้
                 </p>
             )}
         </>

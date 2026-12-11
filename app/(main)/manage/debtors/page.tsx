@@ -1,16 +1,15 @@
 import { Suspense } from "react";
-import { listDebtors, listUsers } from "@/app/actions/debtors/debtor.queries";
-import { listLoans } from "@/app/actions/loans/loan.queries";
+import { listDebts } from "@/app/actions/debts/debt.queries";
+import { listDebtors } from "@/app/actions/debtors/debtor.queries";
 import { DebtorList } from "./_components/debtor-list";
 import { DebtorsSkeleton } from "./_components/debtors-skeleton";
 
 async function Debtors() {
-    const [debtors, users, loans] = await Promise.all([
+    const [users, debts] = await Promise.all([
         listDebtors(),
-        listUsers(),
-        listLoans(),
+        listDebts(),
     ]);
-    return <DebtorList debtors={debtors} users={users} loans={loans} />;
+    return <DebtorList users={users} debts={debts} />;
 }
 
 export default function DebtorsPage() {

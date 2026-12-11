@@ -6,7 +6,7 @@ import {
     type FlexComponent,
     type LineFlexMessage,
 } from "@/lib/line-flex";
-import type { DueStatus } from "@/app/actions/debtors/debtor.due";
+import type { DueStatus } from "@/app/actions/debts/debt.due";
 
 export type ReminderItem = {
     loanName: string;

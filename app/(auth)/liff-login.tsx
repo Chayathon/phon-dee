@@ -35,7 +35,7 @@ export function LiffLogin() {
                 if (!result.ok) throw new Error(result.error);
 
                 router.replace(
-                    result.user.role === "ADMIN" ? "/manage/debtors" : "/home",
+                    result.user.role === "ADMIN" ? "/manage/debts" : "/home",
                 );
             } catch (e) {
                 if (cancelled) return;

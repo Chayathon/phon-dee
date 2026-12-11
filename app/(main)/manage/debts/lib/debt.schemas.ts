@@ -3,12 +3,12 @@ import { z } from "zod";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { baht } from "@/lib/format";
 
-export type DebtorLoanTerms = Pick<
+export type DebtLoanTerms = Pick<
     LoanItem,
     "minAmount" | "maxAmount" | "installments"
 >;
 
-export function debtorSchema(loan: DebtorLoanTerms) {
+export function debtSchema(loan: DebtLoanTerms) {
     return z
         .object({
             amount: z.coerce

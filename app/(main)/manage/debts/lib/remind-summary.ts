@@ -1,5 +1,5 @@
-import { dueInstallments, sumAmount } from "@/app/actions/debtors/debtor.due";
-import type { DebtorItem } from "@/app/actions/debtors/debtor.types";
+import { dueInstallments, sumAmount } from "@/app/actions/debts/debt.due";
+import type { DebtItem } from "@/app/actions/debts/debt.types";
 import { today } from "@/lib/date";
 
 export type RemindGroup = {
@@ -18,7 +18,7 @@ export type RemindSummary = {
     total: number;
 };
 
-export function summarizeReminders(debtors: DebtorItem[]): RemindSummary {
+export function summarizeReminders(debtors: DebtItem[]): RemindSummary {
     const todayIso = today();
     const byUser = new Map<string, RemindGroup>();
 

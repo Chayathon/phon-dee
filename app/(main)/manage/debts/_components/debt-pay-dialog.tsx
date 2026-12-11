@@ -8,11 +8,11 @@ import {
     Info,
     PiggyBank,
 } from "lucide-react";
-import { payInstallment } from "@/app/actions/debtors/debtor";
+import { payInstallment } from "@/app/actions/debts/debt";
 import type {
-    DebtorInstallment,
-    DebtorItem,
-} from "@/app/actions/debtors/debtor.types";
+    DebtInstallment,
+    DebtItem,
+} from "@/app/actions/debts/debt.types";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
     AlertDialog,
@@ -31,13 +31,13 @@ import { daysUntil, thaiDate } from "@/lib/date";
 import { baht } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export function DebtorPayDialog({
+export function DebtPayDialog({
     debtor,
     installment,
     onClose,
 }: {
-    debtor: DebtorItem;
-    installment: DebtorInstallment | null;
+    debtor: DebtItem;
+    installment: DebtInstallment | null;
     onClose: () => void;
 }) {
     const [pending, startTransition] = useTransition();

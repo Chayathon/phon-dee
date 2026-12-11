@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import { createDebtor, updateDebtor } from "@/app/actions/debtors/debtor";
-import { parseDebtorForm } from "@/app/actions/debtors/debtor.parsers";
+import { createDebt, updateDebt } from "@/app/actions/debts/debt";
+import { parseDebtForm } from "@/app/actions/debts/debt.parsers";
 import type {
-    DebtorFields,
-    DebtorItem,
+    DebtFields,
+    DebtItem,
     UserOption,
-} from "@/app/actions/debtors/debtor.types";
+} from "@/app/actions/debts/debt.types";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { today } from "@/lib/date";
 import { baht } from "@/lib/format";
@@ -35,7 +35,7 @@ export function StandardLoanDetailsStep({
     onBack,
     onDone,
 }: {
-    debtor?: DebtorItem;
+    debtor?: DebtItem;
     user: UserOption;
     loan: LoanItem;
     onBack?: () => void;
@@ -79,7 +79,7 @@ export function StandardLoanDetailsStep({
         : 0;
 
     const [errors, setErrors] = useState<
-        Partial<Record<keyof DebtorFields, string[]>>
+        Partial<Record<keyof DebtFields, string[]>>
     >({});
     const [pending, startTransition] = useTransition();
 
@@ -95,7 +95,7 @@ export function StandardLoanDetailsStep({
         formData.set("disbursementDate", disbursementDate);
         formData.set("roundUp", String(roundUp));
 
-        const parsed = parseDebtorForm(formData, { ...loan, maxAmount });
+        const parsed = parseDebtForm(formData, { ...loan, maxAmount });
         if (!parsed.ok) {
             setErrors(parsed.fieldErrors);
             return;
@@ -104,18 +104,18 @@ export function StandardLoanDetailsStep({
 
         startTransition(async () => {
             const res = debtor
-                ? await updateDebtor(debtor.id, formData)
-                : await createDebtor(formData);
+                ? await updateDebt(debtor.id, formData)
+                : await createDebt(formData);
             if (res.ok) {
                 toast.add({
-                    title: debtor ? "แก้ไขลูกหนี้สำเร็จ" : "เพิ่มลูกหนี้สำเร็จ",
+                    title: debtor ? "แก้ไขรายการหนี้สำเร็จ" : "เพิ่มรายการหนี้สำเร็จ",
                     description: user.name ?? loan.name,
                     type: "success",
                 });
                 onDone();
             } else
                 toast.add({
-                    title: "ไม่สามารถบันทึกข้อมูลลูกหนี้ได้",
+                    title: "ไม่สามารถบันทึกข้อมูลรายการหนี้ได้",
                     description: res.error,
                     type: "error",
                 });

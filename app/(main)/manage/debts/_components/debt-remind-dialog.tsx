@@ -2,8 +2,8 @@
 
 import { useTransition } from "react";
 import { Send } from "lucide-react";
-import { remindDebtors } from "@/app/actions/debtors/debtor";
-import type { DebtorItem } from "@/app/actions/debtors/debtor.types";
+import { remindDebts } from "@/app/actions/debts/debt";
+import type { DebtItem } from "@/app/actions/debts/debt.types";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -22,12 +22,12 @@ import { toast } from "@/components/ui/toast";
 import { baht } from "@/lib/format";
 import { summarizeReminders } from "../lib/remind-summary";
 
-export function DebtorRemindDialog({
+export function DebtRemindDialog({
     debtors,
     onClose,
     onSent,
 }: {
-    debtors: DebtorItem[] | null;
+    debtors: DebtItem[] | null;
     onClose: () => void;
     onSent?: () => void;
 }) {
@@ -40,7 +40,7 @@ export function DebtorRemindDialog({
 
         const ids = debtors.map((d) => d.id);
         startTransition(async () => {
-            const res = await remindDebtors(ids);
+            const res = await remindDebts(ids);
             if (!res.ok) {
                 toast.add({
                     title: "ส่งข้อความไม่สำเร็จ",

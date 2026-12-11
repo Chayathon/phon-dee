@@ -1,4 +1,4 @@
-import { getProductImage } from "@/app/(main)/manage/debtors/lib/product-image";
+import { getProductImage } from "@/app/(main)/manage/debts/lib/product-image";
 
 export async function GET(
     _request: Request,

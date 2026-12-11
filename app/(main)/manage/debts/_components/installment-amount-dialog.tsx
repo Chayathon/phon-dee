@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
-import { updateInstallmentAmount } from "@/app/actions/debtors/debtor";
-import type { DebtorInstallment } from "@/app/actions/debtors/debtor.types";
+import { updateInstallmentAmount } from "@/app/actions/debts/debt";
+import type { DebtInstallment } from "@/app/actions/debts/debt.types";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -30,7 +30,7 @@ export function InstallmentAmountDialog({
     installment,
     onClose,
 }: {
-    installment: DebtorInstallment | null;
+    installment: DebtInstallment | null;
     onClose: () => void;
 }) {
     const [pending, startTransition] = useTransition();

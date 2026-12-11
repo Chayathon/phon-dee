@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import { createDebtor, updateDebtor } from "@/app/actions/debtors/debtor";
-import { parsePayLaterForm } from "@/app/actions/debtors/debtor.parsers";
+import { createDebt, updateDebt } from "@/app/actions/debts/debt";
+import { parsePayLaterForm } from "@/app/actions/debts/debt.parsers";
 import type {
-    DebtorItem,
+    DebtItem,
     PayLaterFields,
     UserOption,
-} from "@/app/actions/debtors/debtor.types";
+} from "@/app/actions/debts/debt.types";
 import type { LoanItem } from "@/app/actions/loans/loan.types";
 import { today } from "@/lib/date";
 import { baht } from "@/lib/format";
@@ -41,7 +41,7 @@ export function PayLaterDetailsStep({
     onBack,
     onDone,
 }: {
-    debtor?: DebtorItem;
+    debtor?: DebtItem;
     user: UserOption;
     loan: LoanItem;
     onBack?: () => void;
@@ -121,18 +121,18 @@ export function PayLaterDetailsStep({
 
         startTransition(async () => {
             const res = debtor
-                ? await updateDebtor(debtor.id, formData)
-                : await createDebtor(formData);
+                ? await updateDebt(debtor.id, formData)
+                : await createDebt(formData);
             if (res.ok) {
                 toast.add({
-                    title: debtor ? "แก้ไขลูกหนี้สำเร็จ" : "เพิ่มลูกหนี้สำเร็จ",
+                    title: debtor ? "แก้ไขรายการหนี้สำเร็จ" : "เพิ่มรายการหนี้สำเร็จ",
                     description: `${user.name ?? ""} · ${parsed.data.productName}`,
                     type: "success",
                 });
                 onDone();
             } else
                 toast.add({
-                    title: "ไม่สามารถบันทึกข้อมูลลูกหนี้ได้",
+                    title: "ไม่สามารถบันทึกข้อมูลรายการหนี้ได้",
                     description: res.error,
                     type: "error",
                 });

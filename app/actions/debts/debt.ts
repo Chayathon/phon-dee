@@ -25,31 +25,31 @@ import {
 } from "@/lib/loan-balance";
 import { pushMessage } from "@/lib/line";
 import {
-    parseDebtorForm,
+    parseDebtForm,
     parsePayLaterForm,
-} from "@/app/actions/debtors/debtor.parsers";
+} from "@/app/actions/debts/debt.parsers";
 import {
     summaryMessage,
     type ReminderItem,
-} from "@/app/actions/debtors/debtor.flex";
+} from "@/app/actions/debts/debt.flex";
 import {
     dueInstallments,
     dueStatus,
     sumAmount,
-} from "@/app/actions/debtors/debtor.due";
+} from "@/app/actions/debts/debt.due";
 import type {
     BulkRemindResult,
-    DebtorFields,
+    DebtFields,
     PayLaterFields,
-} from "@/app/actions/debtors/debtor.types";
-import type { DebtorLoanTerms } from "@/app/(main)/manage/debtors/lib/debtor.schemas";
+} from "@/app/actions/debts/debt.types";
+import type { DebtLoanTerms } from "@/app/(main)/manage/debts/lib/debt.schemas";
 import {
     removeProductImage,
     uploadProductImage,
-} from "@/app/(main)/manage/debtors/lib/product-image";
+} from "@/app/(main)/manage/debts/lib/product-image";
 import type { Debt, Loan, Prisma } from "@/app/generated/prisma/client";
 
-const PATH = "/manage/debtors";
+const PATH = "/manage/debts";
 
 function revalidate() {
     revalidatePath(PATH);
@@ -57,7 +57,7 @@ function revalidate() {
 }
 
 /** The loan limits the debtor form is validated against, as plain numbers. */
-function loanTerms(loan: Loan): DebtorLoanTerms {
+function loanTerms(loan: Loan): DebtLoanTerms {
     return {
         minAmount: Number(loan.minAmount),
         maxAmount: Number(loan.maxAmount),
@@ -72,7 +72,7 @@ function loanTerms(loan: Loan): DebtorLoanTerms {
  * rounding), and due dates counted from the first, so a short month doesn't
  * shift later dates: Jan 31 → Feb 28 → Mar 31.
  */
-function buildSchedule(debtId: string, loan: Loan, fields: DebtorFields) {
+function buildSchedule(debtId: string, loan: Loan, fields: DebtFields) {
     const { payment, firstPayment } = calculateInstallment({
         principal: fields.amount,
         annualRate: loan.interestRate,
@@ -163,7 +163,7 @@ function scheduleTermsChanged(
     );
 }
 
-async function createPayLaterDebtor(
+async function createPayLaterDebt(
     userId: string,
     loan: Loan,
     formData: FormData,
@@ -196,7 +196,7 @@ async function createPayLaterDebtor(
     return { ok: true };
 }
 
-async function updatePayLaterDebtor(
+async function updatePayLaterDebt(
     id: string,
     loan: Loan,
     formData: FormData,
@@ -211,7 +211,7 @@ async function updatePayLaterDebtor(
         previousImage = await prisma.$transaction(async (tx) => {
             await lockRow(tx, "Debt", id);
             const debt = await tx.debt.findUnique({ where: { id } });
-            if (!debt) throw new ActionError("ไม่พบลูกหนี้");
+            if (!debt) throw new ActionError("ไม่พบรายการหนี้");
 
             const paidCount = await tx.installment.count({
                 where: { debtId: id, paid: true },
@@ -257,7 +257,7 @@ async function updatePayLaterDebtor(
     return { ok: true };
 }
 
-export async function createDebtor(formData: FormData): Promise<ActionResult> {
+export async function createDebt(formData: FormData): Promise<ActionResult> {
     if (!(await isAdmin())) return FORBIDDEN;
 
     const userId = String(formData.get("userId") ?? "");
@@ -276,13 +276,13 @@ export async function createDebtor(formData: FormData): Promise<ActionResult> {
             };
 
         if (loan.type === "PAY_LATER") {
-            const res = await createPayLaterDebtor(userId, loan, formData);
+            const res = await createPayLaterDebt(userId, loan, formData);
             if (!res.ok) return res;
             revalidate();
             return { ok: true };
         }
 
-        const parsed = parseDebtorForm(formData, loanTerms(loan));
+        const parsed = parseDebtForm(formData, loanTerms(loan));
         if (!parsed.ok) return parsed;
         const fields = parsed.data;
 
@@ -310,7 +310,7 @@ export async function createDebtor(formData: FormData): Promise<ActionResult> {
     }
 }
 
-export async function updateDebtor(
+export async function updateDebt(
     id: string,
     formData: FormData,
 ): Promise<ActionResult> {
@@ -322,9 +322,9 @@ export async function updateDebtor(
             where: { id },
             include: { loan: true },
         });
-        if (!target) return { ok: false, error: "ไม่พบลูกหนี้" };
+        if (!target) return { ok: false, error: "ไม่พบรายการหนี้" };
         if (target.loan.type === "PAY_LATER") {
-            const res = await updatePayLaterDebtor(id, target.loan, formData);
+            const res = await updatePayLaterDebt(id, target.loan, formData);
             if (!res.ok) return res;
             revalidate();
             return { ok: true };
@@ -332,16 +332,16 @@ export async function updateDebtor(
 
         const result = await prisma.$transaction(
             async (tx): Promise<ActionResult> => {
-                // Serializes with payInstallment/deleteDebtor on this debt, so a
+                // Serializes with payInstallment/deleteDebt on this debt, so a
                 // payment can't land between the paid check and the rebuild.
                 await lockRow(tx, "Debt", id);
                 const debt = await tx.debt.findUnique({
                     where: { id },
                     include: { loan: true },
                 });
-                if (!debt) throw new ActionError("ไม่พบลูกหนี้");
+                if (!debt) throw new ActionError("ไม่พบรายการหนี้");
 
-                const parsed = parseDebtorForm(formData, loanTerms(debt.loan));
+                const parsed = parseDebtForm(formData, loanTerms(debt.loan));
                 if (!parsed.ok) return parsed;
                 const fields = parsed.data;
 
@@ -382,14 +382,14 @@ export async function updateDebtor(
     }
 }
 
-export async function deleteDebtor(id: string): Promise<ActionResult> {
+export async function deleteDebt(id: string): Promise<ActionResult> {
     if (!(await isAdmin())) return FORBIDDEN;
 
     try {
         const productImage = await prisma.$transaction(async (tx) => {
             await lockRow(tx, "Debt", id);
             const debt = await tx.debt.findUnique({ where: { id } });
-            if (!debt) throw new ActionError("ไม่พบลูกหนี้");
+            if (!debt) throw new ActionError("ไม่พบรายการหนี้");
 
             const { _sum } = await tx.installment.aggregate({
                 where: { debtId: id, paid: false },
@@ -412,12 +412,12 @@ export async function deleteDebtor(id: string): Promise<ActionResult> {
 /** Upper bound per call; LINE push is one request per recipient. */
 const MAX_BULK_REMIND = 200;
 
-export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
+export async function remindDebts(ids: string[]): Promise<BulkRemindResult> {
     if (!(await isAdmin())) return { ok: false, error: "Forbidden" };
 
     const unique = [...new Set(ids)];
     if (unique.length === 0)
-        return { ok: false, error: "กรุณาเลือกลูกหนี้อย่างน้อย 1 รายการ" };
+        return { ok: false, error: "กรุณาเลือกรายการหนี้อย่างน้อย 1 รายการ" };
     if (unique.length > MAX_BULK_REMIND)
         return {
             ok: false,
@@ -468,7 +468,7 @@ export async function remindDebtors(ids: string[]): Promise<BulkRemindResult> {
             if (group.items.length > 0) byUser.set(debt.userId, group);
         }
         if (byUser.size === 0)
-            return { ok: false, error: "ลูกหนี้ที่เลือกชำระครบทุกงวดแล้ว" };
+            return { ok: false, error: "รายการหนี้ที่เลือกชำระครบทุกงวดแล้ว" };
 
         const groups = [...byUser].map(([userId, g]) => {
             const items = g.items.toSorted((a, b) =>
@@ -519,7 +519,7 @@ export async function payInstallment(
             });
             if (!target) throw new ActionError("ไม่พบงวดที่ต้องการชำระ");
 
-            // Same lock as updateDebtor/deleteDebtor: no rebuild or delete mid-payment.
+            // Same lock as updateDebt/deleteDebt: no rebuild or delete mid-payment.
             await lockRow(tx, "Debt", target.debtId);
 
             const { count } = await tx.installment.updateMany({

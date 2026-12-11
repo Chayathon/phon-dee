@@ -4,12 +4,16 @@ import {
     Plus,
     ReceiptText,
     Settings,
-    UserRound,
     Users,
 } from "lucide-react";
 import type { NavItem } from "./nav-group";
 
 export const managementMenu: NavItem[] = [
+    {
+        title: "รายการหนี้",
+        url: "/manage/debts",
+        icon: ReceiptText,
+    },
     {
         title: "ลูกหนี้",
         url: "/manage/debtors",
@@ -19,11 +23,6 @@ export const managementMenu: NavItem[] = [
         title: "สินเชื่อ",
         url: "/manage/loans",
         icon: Landmark,
-    },
-    {
-        title: "ผู้ใช้",
-        url: "/manage/users",
-        icon: UserRound,
     },
     {
         title: "ตั้งค่า",

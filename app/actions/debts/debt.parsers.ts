@@ -1,20 +1,20 @@
 import { z } from "zod";
 
 import {
-    debtorSchema,
+    debtSchema,
     payLaterSchema,
-    type DebtorLoanTerms,
-} from "@/app/(main)/manage/debtors/lib/debtor.schemas";
+    type DebtLoanTerms,
+} from "@/app/(main)/manage/debts/lib/debt.schemas";
 import type {
     ParseResult,
     PayLaterParseResult,
-} from "@/app/actions/debtors/debtor.types";
+} from "@/app/actions/debts/debt.types";
 
-export function parseDebtorForm(
+export function parseDebtForm(
     formData: FormData,
-    loan: DebtorLoanTerms,
+    loan: DebtLoanTerms,
 ): ParseResult {
-    const result = debtorSchema(loan).safeParse({
+    const result = debtSchema(loan).safeParse({
         amount: formData.get("amount"),
         installments: formData.get("installments"),
         firstDueDate: formData.get("firstDueDate"),
@@ -32,7 +32,7 @@ export function parseDebtorForm(
 
 export function parsePayLaterForm(
     formData: FormData,
-    loan: DebtorLoanTerms,
+    loan: DebtLoanTerms,
 ): PayLaterParseResult {
     const result = payLaterSchema(loan).safeParse({
         productName: formData.get("productName"),
