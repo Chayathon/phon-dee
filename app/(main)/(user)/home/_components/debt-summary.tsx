@@ -3,7 +3,8 @@ import type { MyDebtItem } from "@/app/actions/debts/my-debt.types";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Card, CardFooter } from "@/components/ui/card";
 import { BalanceHero } from "@/components/debt/balance-hero";
-import { daysUntil, thaiMonth, thaiShortMonth, today } from "@/lib/date";
+import { DateTile } from "@/components/debt/date-tile";
+import { daysUntil, thaiMonth, today } from "@/lib/date";
 import { baht, percent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { InstallmentStatusBadge } from "@/components/debt/status-badge";
@@ -113,29 +114,6 @@ function DueList({ rows }: { rows: DueRow[] }) {
                 </li>
             ))}
         </ul>
-    );
-}
-
-/** Calendar-style tile */
-function DateTile({ iso, days }: { iso: string; days: number }) {
-    return (
-        <div
-            className={cn(
-                "flex size-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
-                days < 0
-                    ? "bg-destructive text-white"
-                    : days === 0
-                      ? "bg-amber-400 text-amber-950"
-                      : "bg-muted text-foreground",
-            )}
-        >
-            <span className="text-lg font-bold tabular-nums">
-                {Number(iso.slice(8, 10))}
-            </span>
-            <span className="mt-0.5 text-[11px] font-medium opacity-80">
-                {thaiShortMonth(iso)}
-            </span>
-        </div>
     );
 }
 
